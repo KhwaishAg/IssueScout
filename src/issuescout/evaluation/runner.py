@@ -17,6 +17,7 @@ from issuescout.evaluation.prepare import PreparedInstance, walk_split
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
 from issuescout.indexing.pipeline import CLI_INDEX_VERSION, repo_id_for_name
 from issuescout.retrieval.baseline import rank_files, rank_functions, retrieve_hits
+from issuescout.retrieval.rerank import Reranker, TimedReranker
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import QdrantClient, count_points
 
@@ -32,7 +33,8 @@ class InstanceResult:
     ranked_files: tuple[str, ...]  # best first, at most SHOWN
     ranked_functions: tuple[str, ...]
     gold_file_rank: int | None  # 1-based rank of the first gold file; None if not retrieved
-    search_ms: float
+    search_ms: float  # whole retrieval: query encoding, search and reranking
+    rerank_ms: float | None  # the reranking stage alone; None when not reranked
     index_points: int  # chunks in the repository's index at this commit
     sync_mode: str
 
@@ -83,10 +85,12 @@ def run_config(
     client: QdrantClient,
     encoder: DenseEncoder | None,
     cache: EmbeddingCache | None,
+    reranker: Reranker | None = None,
 ) -> RunResult:
     """Index the split with ``config`` and score every instance."""
     result = RunResult(config=config, split=split)
     syncs: list[SyncStats] = []
+    timed = TimedReranker(reranker) if reranker is not None else None
 
     def visit(item: PreparedInstance, stats: SyncStats) -> None:
         inst = item.instance
@@ -100,6 +104,7 @@ def run_config(
             mode=config.mode,
             settings=settings,
             encoder=encoder,
+            reranker=timed,
             collection=config.collection,
         )
         search_ms = (time.perf_counter() - started) * 1000
@@ -117,6 +122,7 @@ def run_config(
                 ranked_functions=tuple(rank_functions(hits)[:SHOWN]),
                 gold_file_rank=rank,
                 search_ms=search_ms,
+                rerank_ms=timed.last_seconds * 1000 if timed is not None else None,
                 index_points=count_points(client, repo_id=repo_id, collection=config.collection),
                 sync_mode=stats.mode,
             )
@@ -143,6 +149,10 @@ def run_config(
 
     times = [i.search_ms for i in result.instances]
     result.latency_ms = {"search_p50": percentile(times, 50), "search_p95": percentile(times, 95)}
+    rerank_times = [i.rerank_ms for i in result.instances if i.rerank_ms is not None]
+    if rerank_times:
+        result.latency_ms["rerank_p50"] = percentile(rerank_times, 50)
+        result.latency_ms["rerank_p95"] = percentile(rerank_times, 95)
 
     chunks = sum(s.chunks for s in syncs)
     seconds = sum(s.seconds for s in syncs)

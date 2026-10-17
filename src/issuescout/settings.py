@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     embedding_max_seq_length: int = Field(512, gt=0, description="Token cap per chunk")
     dense_batch_size: int = Field(32, gt=0, description="Chunks per encoder batch")
     embedding_cache_dir: Path = Path(".embedding_cache")
+    # Cross-encoder reranker (SRS 5.2, 5.3). Provisional until the P2.2 decision record.
+    reranker_model: str = "BAAI/bge-reranker-base"
+    reranker_revision: str | None = None
+    reranker_max_length: int = Field(512, gt=0, description="Tokens per (query, chunk) pair")
+    reranker_batch_size: int = Field(16, gt=0, description="Pairs scored per forward pass")
     # Sparse term weighting (BM25 TF part; Qdrant applies IDF). avgdl is a placeholder
     # until P1.7 measures the real mean chunk length.
     sparse_k1: float = Field(1.2, gt=0)

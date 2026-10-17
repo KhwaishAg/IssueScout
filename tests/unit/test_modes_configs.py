@@ -19,8 +19,8 @@ def test_other_configurations_keep_separate_indexes() -> None:
 
 
 def test_three_modes_exist_and_the_later_two_are_refused_not_faked() -> None:
-    assert IMPLEMENTED_MODES == ("sparse", "dense", "hybrid")
-    for mode in ("hybrid_rerank", "full"):
+    assert IMPLEMENTED_MODES == ("sparse", "dense", "hybrid", "hybrid_rerank")
+    for mode in ("full",):
         with pytest.raises(NotImplementedError, match="not built yet"):
             retrieve_hits(
                 "q",

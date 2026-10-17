@@ -296,3 +296,21 @@ After disk space was freed, `issuescout eval --split dev --config A2` ran in abo
 - Prefetch depth 50 per signal (SRS values); fused list truncated to 50 chunks; rerank depth 30 (a later stage) is separate.
 - A3 and A2 share one collection (`index="A2"` on the configuration), so adding a retrieval mode does not duplicate the index. A configuration that changes chunking or vectors gets its own.
 - Hybrid search needs the query encoded by the same model as the index; the model identity is part of the logged parameters.
+
+## P2.2 status (paused 2026-10-17, not merged)
+
+Work is on branch `p2.2-reranker-model-selection` (WIP commit, not merged to main).
+
+**Done.**
+- Reranker stage: `retrieval/rerank.py` (`CrossEncoderReranker`, `rerank_hits`, `TimedReranker`), mode `hybrid_rerank` in `retrieve_hits`, config A4 (shares A2's index), rerank timing in logged runs, `issuescout query --mode hybrid_rerank`.
+- Reranker latency on CPU, 30 candidates per query, 23 real dev queries (`scripts/bench_reranker.py`, idle machine): ms-marco-MiniLM-L-6-v2 p95 2.5 s; ms-marco-MiniLM-L-12-v2 p95 4.4 s; bge-reranker-base p95 13.0 s (fails the 8 s budget of NFR-PERF-04). bge-reranker-v2-m3 was not measured: it has about 3.5x the compute of base, so it cannot fit; the download (2.3 GB) was cancelled as unnecessary.
+- A4 quality on dev (MLflow experiment `issuescout-retrieval`): all three rerankers give Recall@10 0.913 (same as A3). Top-of-list quality: MiniLM-L-6 Hit@1 0.391, MRR 0.553, nDCG@10 0.638; MiniLM-L-12 Hit@1 0.130, MRR 0.338 (worse); bge-reranker-base Hit@1 0.391, MRR 0.532, nDCG@10 0.621. Without a reranker (A3): Hit@1 0.261, MRR 0.467.
+- **Reranker choice: `cross-encoder/ms-marco-MiniLM-L-6-v2`.** Same quality as the 5x slower bge-reranker-base, inside the latency budget. The model revision hash still needs pinning and the decision record needs writing.
+
+**Left to do.**
+1. Screen embedding models on the frozen pool: `scripts/screen_embeddings.py build-pools` (was running; rerun it), then `eval all-MiniLM-L6-v2 BAAI/bge-small-en-v1.5 flax-sentence-embeddings/st-codesearch-distilroberta-base sentence-transformers/all-MiniLM-L12-v2`. Qwen3-Embedding-0.6B is excluded on measured speed (under 1 chunk/s) and jina-embeddings-v2-base-code because it needs `trust_remote_code`.
+2. Choose the embedding model; if it is not all-MiniLM-L6-v2, re-run A2, A3 and A4 on dev with it.
+3. Pin both model revisions in settings (`embedding_revision`, `reranker_revision`, and set `reranker_model` to the chosen model; the current default is still bge-reranker-base).
+4. Write the decision record (next number is 0006), add unit tests for the rerank stage (fake reranker), run the full suite, update this log, merge.
+
+**Housekeeping.** The Hugging Face model cache was emptied to free disk (about 11.9 GB free on C:); models re-download on demand. Docker containers are still running (idle).
