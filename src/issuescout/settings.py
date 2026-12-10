@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     query_term_boost: float = Field(
         2.0, ge=1, description="Keyword weight of paths, identifiers and errors"
     )
+    encode_timeout_seconds: float = Field(10.0, gt=0, description="Then keyword search only")
+    rerank_timeout_seconds: float = Field(20.0, gt=0, description="Then the fused ranking")
     # Calibrated in Phase 2 (P2.5); unset until then.
     conf_high: float | None = None
     conf_medium: float | None = None
