@@ -18,6 +18,7 @@ from issuescout.evaluation.prepare import (
     walk_split,
     write_instances_json,
 )
+from issuescout.evaluation.report import build_report, load_runs
 from issuescout.evaluation.runner import RunResult, run_config
 from issuescout.evaluation.sampling import stratified_sample
 from issuescout.evaluation.swebench import load_instances
@@ -383,6 +384,26 @@ def eval_command(
     except Exception as exc:
         typer.echo(f"error: eval failed: {type(exc).__name__}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+
+
+@app.command()
+def report(
+    freeze_id: Annotated[str | None, typer.Option(help="Frozen configuration to report.")] = None,
+    split: Annotated[str, typer.Option(help="'test' or 'dev'.")] = "test",
+    output: Annotated[Path, typer.Option(help="Markdown file to write.")] = Path("eval/report.md"),
+) -> None:
+    """Rebuild the evaluation report from the runs stored in MLflow."""
+    split_name = _check_split(split)
+    settings = get_settings()
+    try:
+        runs = load_runs(settings.mlflow_tracking_uri, split_name, freeze_id)
+        text = build_report(runs, settings, split=split_name, freeze_id=freeze_id)
+    except Exception as exc:
+        typer.echo(f"error: report failed: {type(exc).__name__}: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"wrote {output} from {len(runs)} runs: {', '.join(sorted(runs))}")
 
 
 def _print_run(result: RunResult, run_id: str | None) -> None:
