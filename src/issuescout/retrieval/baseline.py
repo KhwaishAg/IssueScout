@@ -6,15 +6,16 @@ can be measured against this.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from issuescout.indexing.dense import DenseEncoder
 from issuescout.indexing.pipeline import load_termstats
-from issuescout.indexing.sparse import sparse_query_vector
+from issuescout.indexing.sparse import SparseVector, sparse_query_vector
+from issuescout.retrieval.query import BuiltQuery, build_query, match_paths
 from issuescout.retrieval.rerank import Reranker, rerank_hits
 from issuescout.settings import Settings
-from issuescout.storage.qdrant import Hit, QdrantClient, search_code
+from issuescout.storage.qdrant import Hit, QdrantClient, list_paths, search_code
 
 # The five retrieval modes of FR-RET-04. The last two arrive with the reranker (P2.2) and
 # history (P2.4); asking for them before then is an explicit error, not a silent fallback.
@@ -77,51 +78,94 @@ def retrieve_hits(
     reranker: Reranker | None = None,
     exclude_tests: bool = False,
     collection: str | None = None,
+    use_query_builder: bool = False,
 ) -> list[Hit]:
     """Retrieve chunks in the requested mode, best first.
 
     ``sparse`` and ``dense`` use one signal, ``hybrid`` fuses both (FR-RET-02), and
     ``hybrid_rerank`` rescores the top ``rerank_depth`` fused chunks with a cross-encoder
     (FR-RET-03). History is a later stage and is refused until it exists.
+
+    With ``use_query_builder`` the issue is cleaned first, extracted clues weigh more in
+    keyword search, test files are left out unless the issue talks about tests
+    (FR-RET-11), and files the issue names are always candidates (FR-RET-07).
     """
     if mode not in IMPLEMENTED_MODES:
         raise NotImplementedError(f"retrieval mode {mode!r} is not built yet")
-    collection = collection or settings.qdrant_collection
-    dense: list[float] | None = None
-    sparse = None
     if mode == "hybrid_rerank" and reranker is None:
         raise ValueError("hybrid_rerank mode needs a reranker")
-    if mode in ("dense", "hybrid", "hybrid_rerank"):
-        if encoder is None:
-            raise ValueError(f"{mode} mode needs an encoder")
-        prefixed = settings.embedding_query_prefix + query
-        dense = [float(x) for x in encoder.encode([prefixed])[0]]
-    if mode in ("sparse", "hybrid", "hybrid_rerank"):
+    if mode != "sparse" and encoder is None:
+        raise ValueError(f"{mode} mode needs an encoder")
+    collection = collection or settings.qdrant_collection
+    built: BuiltQuery | None = build_query(query) if use_query_builder else None
+    text = built.text if built else query
+    if built:
+        exclude_tests = exclude_tests or not built.mentions_tests
+
+    dense: list[float] | None = None
+    sparse: SparseVector | None = None
+    if mode != "sparse":
+        assert encoder is not None
+        dense = [float(x) for x in encoder.encode([settings.embedding_query_prefix + text])[0]]
+    if mode != "dense":
         # IDF comes from this repository's own statistics, not from the collection (see
         # indexing/termstats.py), so the ranking cannot depend on what else is indexed.
         termstats = load_termstats(settings, client, repo_id, collection)
-        sparse = sparse_query_vector(query, termstats.idf)
+        sparse = (
+            sparse_query_vector(
+                built.keyword_text, termstats.idf, built.clue_text, settings.query_term_boost
+            )
+            if built
+            else sparse_query_vector(query, termstats.idf)
+        )
     limit = {
         "dense": settings.dense_top_k,
         "sparse": settings.sparse_top_k,
         "hybrid": settings.fused_top_k,
         "hybrid_rerank": settings.fused_top_k,
     }[mode]
-    hits = search_code(
-        client,
-        repo_id=repo_id,
-        index_version=index_version,
-        dense=dense,
-        sparse=sparse,
-        limit=limit,
-        candidates=max(settings.dense_top_k, settings.sparse_top_k),
-        exclude_tests=exclude_tests,
-        collection=collection,
-    )
+
+    def search(limit: int, paths: list[str] | None = None) -> list[Hit]:
+        return search_code(
+            client,
+            repo_id=repo_id,
+            index_version=index_version,
+            dense=dense,
+            sparse=sparse,
+            limit=limit,
+            candidates=max(settings.dense_top_k, settings.sparse_top_k),
+            # A file the issue names is wanted even if it is a test file.
+            exclude_tests=exclude_tests and paths is None,
+            paths=paths,
+            collection=collection,
+        )
+
+    hits = search(limit)
+    named: list[Hit] = []
+    if built and built.paths:
+        indexed = list_paths(
+            client, repo_id=repo_id, index_version=index_version, collection=collection
+        )
+        wanted = match_paths(built.paths, indexed)
+        # The best chunk of each named file, searched one file at a time so that a large
+        # file cannot crowd out the others.
+        named = [h for path in wanted for h in search(1, [path])]
+
     if mode == "hybrid_rerank":
         assert reranker is not None
-        return rerank_hits(query, hits, reranker, settings.rerank_depth)
-    return hits
+        shortlist = hits[: settings.rerank_depth]
+        shortlist += _missing_files(named, shortlist)
+        return rerank_hits(text, shortlist, reranker, len(shortlist))
+    # Without a reranker there is no comparable score for a promoted chunk, so it goes
+    # after everything search itself returned.
+    floor = min((h.score for h in hits), default=0.0)
+    extra = _missing_files(named, hits)
+    return hits + [replace(h, score=floor - (i + 1) * 1e-6) for i, h in enumerate(extra)]
+
+
+def _missing_files(named: Sequence[Hit], present: Sequence[Hit]) -> list[Hit]:
+    paths = {h.path for h in present}
+    return [h for h in named if h.path not in paths]
 
 
 def rank_functions(hits: Sequence[Hit]) -> list[str]:
@@ -151,6 +195,7 @@ def search_files(
     reranker: Reranker | None = None,
     exclude_tests: bool = False,
     collection: str | None = None,
+    use_query_builder: bool = False,
 ) -> list[RankedFile]:
     """Retrieve chunks with one signal and return ranked files."""
     hits = retrieve_hits(
@@ -164,5 +209,6 @@ def search_files(
         reranker=reranker,
         exclude_tests=exclude_tests,
         collection=collection,
+        use_query_builder=use_query_builder,
     )
     return rank_files(hits, settings.max_symbols_per_file)

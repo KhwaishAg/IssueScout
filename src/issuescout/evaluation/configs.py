@@ -17,6 +17,7 @@ class AblationConfig:
     mode: Literal["sparse", "dense", "hybrid", "hybrid_rerank"]
     description: str
     index: str | None = None  # name of the configuration whose index this one reuses
+    query_builder: bool = False  # clean the issue and extract clues before searching
 
     @property
     def collection(self) -> str:
@@ -49,5 +50,16 @@ CONFIGS: dict[str, AblationConfig] = {
         "hybrid_rerank",
         "A3 plus a cross-encoder rescoring the top 30 fused chunks",
         index="A2",
+    ),
+    "A3Q": AblationConfig(
+        "A3Q", "ast", "hybrid", "A3 plus the query builder", index="A2", query_builder=True
+    ),
+    "A4Q": AblationConfig(
+        "A4Q",
+        "ast",
+        "hybrid_rerank",
+        "A4 plus the query builder",
+        index="A2",
+        query_builder=True,
     ),
 }

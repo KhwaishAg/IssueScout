@@ -68,6 +68,9 @@ def run_params(
         params["embedding_query_prefix"] = settings.embedding_query_prefix
     if cfg.mode in ("hybrid", "hybrid_rerank"):
         params["fused_top_k"] = settings.fused_top_k
+    params["query_builder"] = cfg.query_builder
+    if cfg.query_builder:
+        params["query_term_boost"] = settings.query_term_boost
     if cfg.needs_reranker:
         params["reranker"] = reranker_id or settings.reranker_model
         params["rerank_depth"] = settings.rerank_depth

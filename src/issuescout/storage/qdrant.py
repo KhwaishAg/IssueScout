@@ -168,13 +168,20 @@ class Hit:
     index_version: int
 
 
-def _scope(repo_id: int, index_version: int, exclude_tests: bool) -> models.Filter:
+def _scope(
+    repo_id: int,
+    index_version: int,
+    exclude_tests: bool,
+    paths: Sequence[str] | None = None,
+) -> models.Filter:
     must: list[models.Condition] = [
         models.FieldCondition(key="repo_id", match=models.MatchValue(value=repo_id)),
         models.FieldCondition(key="index_version", match=models.MatchValue(value=index_version)),
     ]
     if exclude_tests:
         must.append(models.FieldCondition(key="is_test", match=models.MatchValue(value=False)))
+    if paths is not None:
+        must.append(models.FieldCondition(key="path", match=models.MatchAny(any=list(paths))))
     return models.Filter(must=must)
 
 
@@ -188,6 +195,7 @@ def search_code(
     limit: int = 50,
     candidates: int | None = None,
     exclude_tests: bool = False,
+    paths: Sequence[str] | None = None,
     collection: str = CODE_COLLECTION,
 ) -> list[Hit]:
     """The only way to search code chunks (NFR-SEC-06).
@@ -203,7 +211,7 @@ def search_code(
     use_sparse = sparse is not None and bool(sparse[0])  # no usable terms: nothing to match
     if dense is None and not use_sparse:
         return []
-    query_filter = _scope(repo_id, index_version, exclude_tests)
+    query_filter = _scope(repo_id, index_version, exclude_tests, paths)
 
     def dense_query() -> list[float]:
         assert dense is not None
@@ -251,6 +259,24 @@ def search_code(
     # ties in an order that depends on write history. Break them by location so the same
     # index and query always give the same ranking (FR-RET-12).
     return sorted(hits, key=lambda h: (-h.score, h.path, h.start_line, h.symbol))
+
+
+def list_paths(
+    client: QdrantClient,
+    *,
+    repo_id: int,
+    index_version: int,
+    collection: str = CODE_COLLECTION,
+) -> list[str]:
+    """Every file path indexed for this repository and version, sorted."""
+    response = client.facet(
+        collection,
+        key="path",
+        facet_filter=_scope(repo_id, index_version, False),
+        limit=100_000,  # well above max_repo_files
+        exact=True,
+    )
+    return sorted(str(h.value) for h in response.hits)
 
 
 def _hit(score: float, payload: dict[str, object]) -> Hit:
