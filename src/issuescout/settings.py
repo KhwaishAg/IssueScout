@@ -43,10 +43,11 @@ class Settings(BaseSettings):
     # Encoders (SRS 4.3 step 7, 5.2). Chosen by measurement, see
     # docs/decisions/0006-embedding-and-reranker-models.md. Revisions are pinned so a model
     # updated upstream cannot silently change benchmark numbers.
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
-    embedding_revision: str | None = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
-    # Instruction the model card asks for in front of a search query (not in front of code).
-    embedding_query_prefix: str = "Represent this sentence for searching relevant passages: "
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_revision: str | None = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    # Text put in front of a search query (not in front of code). Some models ask for an
+    # instruction here; MiniLM does not.
+    embedding_query_prefix: str = ""
     embedding_max_seq_length: int = Field(512, gt=0, description="Token cap per chunk")
     dense_batch_size: int = Field(32, gt=0, description="Chunks per encoder batch")
     embedding_cache_dir: Path = Path(".embedding_cache")

@@ -318,3 +318,13 @@ Work is on branch `p2.2-reranker-model-selection` (WIP commit, not merged to mai
 ## P2.2 update (2026-12-10)
 
 Models chosen and pinned (decision record 0006): `bge-small-en-v1.5` and `ms-marco-MiniLM-L-6-v2`. A2 with the new model: Recall@10 0.739 (was 0.609), Hit@1 0.391 (was 0.174), MLflow run `d47b4080`. A3 and A4 still to run: the C: drive filled up during A3. P2.3 (branch `p2.3-query-builder`) and P2.4 (branch `p2.4-scoring-history`, worktree `../IssueScout-p23`) have code and tests but no benchmark runs. The benchmark repository clones were deleted to free space and are re-cloned automatically by the next run.
+
+## P2.2 closed (2026-12-10)
+
+**Embedding model: `all-MiniLM-L6-v2`. Reranker: `ms-marco-MiniLM-L-6-v2`.** Both pinned; decision record 0006.
+
+**The surprise (interview material).** `bge-small` won the screening and was better alone (A2 Recall@10 0.739 against 0.609), but worse in the pipeline: A3 0.826 against 0.913, A4 0.783 against 0.913. Lesson: in a hybrid system, judge a model by the fused result. A model that is weaker alone can add more if its mistakes differ from keyword search's.
+
+**Done-when evidence.** NFR-PERF-04 met by the lighter reranker (p95 2.5 s for 30 candidates, budget 8 s); decision record written.
+
+**Operations.** The C: drive filled during a run. Benchmark state now lives on another drive via `STATE_DIR`.
