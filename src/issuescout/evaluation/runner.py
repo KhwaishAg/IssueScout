@@ -50,6 +50,7 @@ class RunResult:
     split: str
     instances: list[InstanceResult] = field(default_factory=list)
     metrics: dict[str, float] = field(default_factory=dict)
+    sample_size: int | None = None  # set when only a stratified sample was run
     per_repo: dict[str, dict[str, float]] = field(default_factory=dict)
     latency_ms: dict[str, float] = field(default_factory=dict)
     indexing: dict[str, float] = field(default_factory=dict)
