@@ -69,6 +69,14 @@ def run_params(
     if cfg.mode in ("hybrid", "hybrid_rerank"):
         params["fused_top_k"] = settings.fused_top_k
     params["query_builder"] = cfg.query_builder
+    params["file_score"] = cfg.file_score
+    params["history"] = cfg.history
+    if cfg.file_score:
+        params["agg_alpha"] = settings.agg_alpha
+    if cfg.history:
+        params["history_beta"] = settings.history_beta
+        params["history_similarity_floor"] = settings.history_similarity_floor
+        params["history_top_k"] = settings.history_top_k
     if cfg.query_builder:
         params["query_term_boost"] = settings.query_term_boost
     if cfg.needs_reranker:

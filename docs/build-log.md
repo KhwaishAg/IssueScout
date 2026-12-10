@@ -328,3 +328,37 @@ Models chosen and pinned (decision record 0006): `bge-small-en-v1.5` and `ms-mar
 **Done-when evidence.** NFR-PERF-04 met by the lighter reranker (p95 2.5 s for 30 candidates, budget 8 s); decision record written.
 
 **Operations.** The C: drive filled during a run. Benchmark state now lives on another drive via `STATE_DIR`.
+
+## P2.3 Query builder: dev results (2026-12-10)
+
+**Built.** `retrieval/query.py`: removes template headings, comments and images; extracts paths, identifiers and error strings (double weight in keyword search); truncates long issues (FR-RET-10); files named in the issue are always candidates (FR-RET-07); test files are excluded unless the issue mentions tests. TC-10 and ten sample-issue tests pass.
+
+| Config | Hit@1 | Hit@5 | Recall@10 | MRR | nDCG@10 | MLflow run |
+| --- | --- | --- | --- | --- | --- | --- |
+| A4 | 0.391 | 0.783 | 0.913 | 0.553 | 0.638 | `191a4187` |
+| A4Q (A4 + query builder) | 0.435 | 0.783 | 0.870 | 0.578 | 0.643 | `643d3f7e` |
+
+**Reading.** Mixed. One more issue has the right file first, one fewer has it in the top 10. Both are single-instance changes on 23, so neither is evidence on its own. A4 reproduced the earlier MiniLM result exactly with the pinned revision. Which part of the query builder loses the instance (test exclusion is the first suspect) is still to be checked on the per-instance results.
+
+**Not yet run.** A4S and A5 (P2.4): the disk guard stopped the run at under 1 GB free.
+
+## P2.4 File scoring and history (2026-12-10)
+
+**Built.** `retrieval/aggregate.py` implements the SRS 4.5 file score; `retrieval/history.py` finds similar older issues and the files their fixes changed; configurations A4S and A5.
+
+| Config (dev, 23 instances) | Hit@1 | Hit@5 | Recall@10 | MRR | nDCG@10 | MLflow run |
+| --- | --- | --- | --- | --- | --- | --- |
+| A4 hybrid + reranker | 0.391 | 0.783 | 0.913 | 0.553 | 0.638 | `191a4187` |
+| A4Q + query builder | 0.435 | 0.783 | 0.870 | 0.578 | 0.643 | `643d3f7e` |
+| A4S + file score | 0.478 | 0.783 | 0.913 | 0.601 | 0.672 | `cc51d23f` |
+| A5 + history | 0.478 | 0.826 | 0.913 | 0.610 | 0.681 | `e8b96716` |
+
+From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is in the top five for 19 instead of 18. The file score recovered the instance the query builder had lost. History adds little (one instance in the top five). These are small counts; the test split decides.
+
+**Decisions (interview material).**
+- **Sigmoid before summing.** Cross-encoder scores are logits and often negative; adding a fraction of negative scores would punish a file for having more matches.
+- **History cannot leak.** The dataset has filing dates but no closing dates, so a past issue is used only if it is older AND its fix reverse-applies cleanly to the instance's base commit, which proves it was already merged. This is conservative: a fix whose lines were edited again later is dropped.
+- **History only raises files search already found**, since a file with no matching code has no lines to cite.
+- `agg_alpha`, `history_beta` and the similarity floor are at their starting values; they have not been tuned.
+
+**Done-when evidence.** A5 ran and is logged; `test_no_history_item_is_as_new_as_its_instance` and `test_a_fix_counts_only_at_commits_that_already_contain_it` pass.

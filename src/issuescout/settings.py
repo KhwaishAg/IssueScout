@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     max_symbols_per_file: int = Field(3, gt=0, description="Symbols shown per file")
     agg_alpha: float = Field(0.10, ge=0, description="Credit for further chunks in a file")
     history_beta: float = Field(0.15, ge=0, description="Weight of the history term")
+    history_similarity_floor: float = Field(
+        0.6, ge=-1, le=1, description="Past issues less similar than this are ignored"
+    )
+    history_top_k: int = Field(10, gt=0, description="Similar past issues used")
     query_term_boost: float = Field(
         2.0, ge=1, description="Keyword weight of paths, identifiers and errors"
     )

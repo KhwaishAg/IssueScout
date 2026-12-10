@@ -8,14 +8,17 @@ indexing cost together, so one run is one complete, comparable record.
 
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from issuescout.evaluation.commit_sync import SyncStats
 from issuescout.evaluation.configs import AblationConfig
 from issuescout.evaluation.metrics import evaluate, mean, recall_at_k
 from issuescout.evaluation.prepare import PreparedInstance, walk_split
+from issuescout.evaluation.swebench import EvalInstance
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
 from issuescout.indexing.pipeline import CLI_INDEX_VERSION, repo_id_for_name
+from issuescout.retrieval.aggregate import aggregate_files
 from issuescout.retrieval.baseline import rank_files, rank_functions, retrieve_hits
 from issuescout.retrieval.rerank import Reranker, TimedReranker
 from issuescout.settings import Settings
@@ -86,8 +89,15 @@ def run_config(
     encoder: DenseEncoder | None,
     cache: EmbeddingCache | None,
     reranker: Reranker | None = None,
+    history_for: Callable[[EvalInstance], dict[str, float]] | None = None,
 ) -> RunResult:
-    """Index the split with ``config`` and score every instance."""
+    """Index the split with ``config`` and score every instance.
+
+    ``history_for`` gives an instance's history scores per file; it is required by a
+    configuration with history and ignored otherwise.
+    """
+    if config.history and history_for is None:
+        raise ValueError(f"configuration {config.name} needs a history source")
     result = RunResult(config=config, split=split)
     syncs: list[SyncStats] = []
     timed = TimedReranker(reranker) if reranker is not None else None
@@ -109,7 +119,12 @@ def run_config(
             use_query_builder=config.query_builder,
         )
         search_ms = (time.perf_counter() - started) * 1000
-        files = [f.path for f in rank_files(hits, settings.max_symbols_per_file)]
+        if config.file_score:
+            past = history_for(inst) if config.history and history_for else {}
+            ranked = aggregate_files(hits, settings, logits=config.needs_reranker, history=past)
+        else:
+            ranked = rank_files(hits, settings.max_symbols_per_file)
+        files = [f.path for f in ranked]
         gold = set(inst.gold_files)
         rank = next((i for i, path in enumerate(files, 1) if path in gold), None)
         syncs.append(stats)

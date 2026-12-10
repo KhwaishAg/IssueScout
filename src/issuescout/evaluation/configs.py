@@ -18,6 +18,8 @@ class AblationConfig:
     description: str
     index: str | None = None  # name of the configuration whose index this one reuses
     query_builder: bool = False  # clean the issue and extract clues before searching
+    file_score: bool = False  # SRS 4.5 file score instead of best chunk only
+    history: bool = False  # boost files changed by fixes of similar past issues
 
     @property
     def collection(self) -> str:
@@ -61,5 +63,24 @@ CONFIGS: dict[str, AblationConfig] = {
         "A4 plus the query builder",
         index="A2",
         query_builder=True,
+    ),
+    "A4S": AblationConfig(
+        "A4S",
+        "ast",
+        "hybrid_rerank",
+        "A4Q plus the file score of SRS 4.5",
+        index="A2",
+        query_builder=True,
+        file_score=True,
+    ),
+    "A5": AblationConfig(
+        "A5",
+        "ast",
+        "hybrid_rerank",
+        "full pipeline: A4S plus the history boost",
+        index="A2",
+        query_builder=True,
+        file_score=True,
+        history=True,
     ),
 }

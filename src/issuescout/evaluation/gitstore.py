@@ -7,6 +7,7 @@ executes nothing (NFR-SEC-11). Every call runs ``git`` with an argument list (no
 
 import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,6 +70,30 @@ class RepoMirror:
         _git(self.path, "fetch", "--quiet", "origin", sha)
         if not self.has_commit(sha):
             raise GitError(f"commit {sha} is not available in {self.path.name}")
+
+    def contains_patch(self, commit: str, patch: str) -> bool:
+        """Whether ``patch`` has already been applied in ``commit``.
+
+        True if the patch can be applied in reverse to that commit. It works on a
+        throwaway index file, so nothing is checked out and the mirror is not modified.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**_GIT_ENV, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+            for args, data in (
+                (["read-tree", commit], None),
+                (["apply", "--cached", "--reverse", "--check", "-"], patch.encode()),
+            ):
+                proc = subprocess.run(
+                    ["git", *args],
+                    cwd=self.path,
+                    env=env,
+                    input=data,
+                    capture_output=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    return False
+        return True
 
     def commit_times(self, shas: list[str]) -> dict[str, int]:
         """Committer timestamps, used to order commits oldest first."""

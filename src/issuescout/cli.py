@@ -10,6 +10,7 @@ import typer
 from issuescout.doctor import all_reachable, run_checks
 from issuescout.evaluation.commit_sync import SyncStats
 from issuescout.evaluation.configs import CONFIGS
+from issuescout.evaluation.history_source import benchmark_history
 from issuescout.evaluation.prepare import (
     PreparedInstance,
     gold_files_indexed,
@@ -341,6 +342,10 @@ def eval_command(
             encoder = make_encoder(settings) if cfg.needs_dense else None
             cache = EmbeddingCache(settings.state_dir / "embeddings") if cfg.needs_dense else None
             reranker = make_reranker(settings) if cfg.needs_reranker else None
+            history_for = None
+            if cfg.history and encoder is not None:
+                repos = {p.instance.repo for p in prepared}
+                history_for = benchmark_history(settings, encoder, cache, repos)
             typer.echo(
                 f"\n=={cfg.name}: {cfg.description} ({split_name}, {len(prepared)} instances)"
             )
@@ -353,6 +358,7 @@ def eval_command(
                 encoder=encoder,
                 cache=cache,
                 reranker=reranker,
+                history_for=history_for,
             )
             run_id = None
             if not no_log:
