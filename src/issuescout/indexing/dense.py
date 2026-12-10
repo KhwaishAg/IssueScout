@@ -35,7 +35,7 @@ class DenseEncoder(Protocol):
 
 
 class SentenceTransformerEncoder:
-    """sentence-transformers model on CPU, loaded on first use."""
+    """sentence-transformers model, loaded on first use. CPU unless told otherwise."""
 
     def __init__(
         self,
@@ -43,11 +43,13 @@ class SentenceTransformerEncoder:
         revision: str | None = None,
         batch_size: int = 32,
         max_seq_length: int = 512,
+        device: str = "cpu",
     ) -> None:
         self.model_name = model_name
         self.revision = revision
         self.batch_size = batch_size
         self.max_seq_length = max_seq_length
+        self.device = device
         self._model: Any = None
 
     @classmethod
@@ -57,6 +59,7 @@ class SentenceTransformerEncoder:
             settings.embedding_revision,
             settings.dense_batch_size,
             settings.embedding_max_seq_length,
+            settings.embedding_device,
         )
 
     @property
@@ -69,11 +72,11 @@ class SentenceTransformerEncoder:
 
             # No trust_remote_code: model repositories ship Python that would run on load.
             model = SentenceTransformer(
-                self.model_name, revision=self.revision, device="cpu", trust_remote_code=False
+                self.model_name, revision=self.revision, device=self.device, trust_remote_code=False
             )
             model.max_seq_length = self.max_seq_length
             self._model = model
-            log.info("encoder_loaded", model=self.model_id)
+            log.info("encoder_loaded", model=self.model_id, device=self.device)
         return self._model
 
     def encode(self, texts: Sequence[str]) -> list[Vector]:

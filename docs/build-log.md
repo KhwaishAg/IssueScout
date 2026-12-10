@@ -382,3 +382,9 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 **Decisions.** Degraded mode is opt-in (`degraded=[]`): the bot survives a crashed model, while benchmarks fail loudly instead of silently measuring a weaker pipeline. A degraded result is never labelled high.
 
 **Done-when evidence.** Precision at high confidence reported above; TC-25 passes (`test_tc25_a_failing_reranker_falls_back_to_the_fused_ranking`).
+
+## P2.6 notes (2026-12-11)
+
+**Sample.** The test run uses a stratified sample of 100 of the 300 test instances (each repository keeps its share, fixed seed), chosen by the owner to save time. The report must say so.
+
+**GPU for indexing.** An RTX 3050 laptop GPU embeds 194 chunks/s against 18 on the CPU (1,000 real chunks), with identical vectors (cosine similarity 1.000000). Setting `EMBEDDING_DEVICE=cuda`; the CUDA build of PyTorch lives in a separate environment, so the lock file and CI stay CPU-only. The reranker stays on the CPU so reported query latencies match the target server.

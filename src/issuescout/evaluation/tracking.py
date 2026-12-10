@@ -71,6 +71,7 @@ def run_params(
         params["embedding_model"] = model_id or settings.embedding_model
         params["embedding_max_seq_length"] = settings.embedding_max_seq_length
         params["embedding_query_prefix"] = settings.embedding_query_prefix
+        params["embedding_device"] = settings.embedding_device
     if cfg.mode in ("hybrid", "hybrid_rerank"):
         params["fused_top_k"] = settings.fused_top_k
     params["query_builder"] = cfg.query_builder
