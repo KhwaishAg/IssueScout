@@ -20,6 +20,7 @@ from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
 from issuescout.indexing.pipeline import CLI_INDEX_VERSION, repo_id_for_name
 from issuescout.retrieval.aggregate import aggregate_files
 from issuescout.retrieval.baseline import rank_files, rank_functions, retrieve_hits
+from issuescout.retrieval.confidence import signal
 from issuescout.retrieval.rerank import Reranker, TimedReranker
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import QdrantClient, count_points
@@ -40,6 +41,7 @@ class InstanceResult:
     rerank_ms: float | None  # the reranking stage alone; None when not reranked
     index_points: int  # chunks in the repository's index at this commit
     sync_mode: str
+    confidence_signal: float | None = None  # set when the file score is used
 
 
 @dataclass
@@ -141,6 +143,7 @@ def run_config(
                 rerank_ms=timed.last_seconds * 1000 if timed is not None else None,
                 index_points=count_points(client, repo_id=repo_id, collection=config.collection),
                 sync_mode=stats.mode,
+                confidence_signal=signal(ranked) if config.file_score else None,
             )
         )
 

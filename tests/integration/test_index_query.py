@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from issuescout.indexing.pipeline import (
     repo_id_for_name,
 )
 from issuescout.retrieval.baseline import search_files
+from issuescout.retrieval.pipeline import locate
 from issuescout.settings import Settings, get_settings
 from issuescout.storage.qdrant import count_points, delete_repository
 
@@ -344,3 +346,63 @@ def test_tc10_a_named_file_is_a_candidate_even_if_search_would_miss_it(
     words = "retry request fails with a timeout"
     assert "net/retry.py" not in paths(words)
     assert "net/session.py" in paths(words + "\nSee net/session.py please")
+
+
+class _Broken:
+    model_id = "broken@test"
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        raise RuntimeError("model crashed")
+
+    def encode(self, texts: Sequence[str]) -> list[Any]:
+        raise RuntimeError("model crashed")
+
+
+class _Flat:
+    model_id = "flat@test"
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        return [1.0] * len(texts)
+
+
+def test_tc25_a_failing_reranker_falls_back_to_the_fused_ranking(
+    qdrant_client: QdrantClient, collection: str, repo: Path, settings: Settings
+) -> None:
+    _index(qdrant_client, collection, repo, settings)
+    sure = settings.model_copy(update={"conf_high": 0.0, "conf_medium": 0.0})
+    args: dict[str, Any] = {
+        "client": qdrant_client,
+        "repo_id": repo_id_for_name("demo"),
+        "index_version": CLI_INDEX_VERSION,
+        "settings": sure,
+        "collection": collection,
+    }
+    healthy = locate("retry request", encoder=FakeEncoder(), reranker=_Flat(), **args)
+    assert healthy.degraded == () and healthy.confidence == "high"
+
+    broken = locate("retry request", encoder=FakeEncoder(), reranker=_Broken(), **args)
+    assert broken.files
+    assert broken.degraded == ("reranker",)
+    assert broken.confidence == "medium"  # never high when degraded
+
+    keywords_only = locate("retry request", encoder=_Broken(), reranker=_Broken(), **args)
+    assert keywords_only.files
+    assert keywords_only.degraded == ("encoder", "reranker")
+
+
+def test_without_degraded_mode_a_model_failure_is_loud(
+    qdrant_client: QdrantClient, collection: str, repo: Path, settings: Settings
+) -> None:
+    _index(qdrant_client, collection, repo, settings)
+    with pytest.raises(RuntimeError, match="model crashed"):
+        search_files(
+            "retry",
+            client=qdrant_client,
+            repo_id=repo_id_for_name("demo"),
+            index_version=CLI_INDEX_VERSION,
+            mode="hybrid_rerank",
+            settings=settings,
+            encoder=FakeEncoder(),
+            reranker=_Broken(),
+            collection=collection,
+        )

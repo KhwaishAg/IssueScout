@@ -37,9 +37,12 @@ class Settings(BaseSettings):
     query_term_boost: float = Field(
         2.0, ge=1, description="Keyword weight of paths, identifiers and errors"
     )
-    # Calibrated in Phase 2 (P2.5); unset until then.
-    conf_high: float | None = None
-    conf_medium: float | None = None
+    encode_timeout_seconds: float = Field(10.0, gt=0, description="Then keyword search only")
+    rerank_timeout_seconds: float = Field(20.0, gt=0, description="Then the fused ranking")
+    # Fitted on 123 issues (scripts/calibrate.py, eval/calibration.json). They depend on the
+    # models and the file score, so refit after changing either.
+    conf_high: float | None = 1.2742
+    conf_medium: float | None = 0.0638
 
     # Chunking (Appendix B)
     chunk_max_tokens: int = Field(400, gt=0, description="Largest chunk before splitting")

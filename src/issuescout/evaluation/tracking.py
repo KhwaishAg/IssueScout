@@ -153,6 +153,7 @@ def instance_record(i: Any) -> dict[str, Any]:
         "top_files": list(i.ranked_files[:10]),
         "top_functions": list(i.ranked_functions[:10]),
         "search_ms": round(i.search_ms, 1),
+        "confidence_signal": i.confidence_signal,
         "rerank_ms": None if i.rerank_ms is None else round(i.rerank_ms, 1),
         "index_points": i.index_points,
         "sync_mode": i.sync_mode,

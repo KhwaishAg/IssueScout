@@ -5,9 +5,12 @@ fusion, reranking, the SRS 4.5 file score and history all arrive in Phase 2, so 
 can be measured against this.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Literal
+
+import structlog
 
 from issuescout.indexing.dense import DenseEncoder
 from issuescout.indexing.pipeline import load_termstats
@@ -16,6 +19,8 @@ from issuescout.retrieval.query import BuiltQuery, build_query, match_paths
 from issuescout.retrieval.rerank import Reranker, rerank_hits
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import Hit, QdrantClient, list_paths, search_code
+
+log = structlog.get_logger()
 
 # The five retrieval modes of FR-RET-04. The last two arrive with the reranker (P2.2) and
 # history (P2.4); asking for them before then is an explicit error, not a silent fallback.
@@ -79,6 +84,7 @@ def retrieve_hits(
     exclude_tests: bool = False,
     collection: str | None = None,
     use_query_builder: bool = False,
+    degraded: list[str] | None = None,
 ) -> list[Hit]:
     """Retrieve chunks in the requested mode, best first.
 
@@ -89,6 +95,11 @@ def retrieve_hits(
     With ``use_query_builder`` the issue is cleaned first, extracted clues weigh more in
     keyword search, test files are left out unless the issue talks about tests
     (FR-RET-11), and files the issue names are always candidates (FR-RET-07).
+
+    Pass a list as ``degraded`` to survive a failing or slow model (FR-RET-13): the
+    stage is skipped and its name ("encoder" or "reranker") is added to the list.
+    Without it, failures raise, so a benchmark can never silently measure less than
+    it claims to.
     """
     if mode not in IMPLEMENTED_MODES:
         raise NotImplementedError(f"retrieval mode {mode!r} is not built yet")
@@ -106,8 +117,16 @@ def retrieve_hits(
     sparse: SparseVector | None = None
     if mode != "sparse":
         assert encoder is not None
-        dense = [float(x) for x in encoder.encode([settings.embedding_query_prefix + text])[0]]
-    if mode != "dense":
+        prefixed = settings.embedding_query_prefix + text
+        vector = _stage(
+            "encoder",
+            lambda: encoder.encode([prefixed])[0],
+            settings.encode_timeout_seconds,
+            degraded,
+        )
+        dense = None if vector is None else [float(x) for x in vector]
+    # Keyword search is also the fallback when the query cannot be embedded.
+    if mode != "dense" or dense is None:
         # IDF comes from this repository's own statistics, not from the collection (see
         # indexing/termstats.py), so the ranking cannot depend on what else is indexed.
         termstats = load_termstats(settings, client, repo_id, collection)
@@ -155,12 +174,40 @@ def retrieve_hits(
         assert reranker is not None
         shortlist = hits[: settings.rerank_depth]
         shortlist += _missing_files(named, shortlist)
-        return rerank_hits(text, shortlist, reranker, len(shortlist))
+        reranked = _stage(
+            "reranker",
+            lambda: rerank_hits(text, shortlist, reranker, len(shortlist)),
+            settings.rerank_timeout_seconds,
+            degraded,
+        )
+        if reranked is not None:
+            return reranked
     # Without a reranker there is no comparable score for a promoted chunk, so it goes
     # after everything search itself returned.
     floor = min((h.score for h in hits), default=0.0)
     extra = _missing_files(named, hits)
     return hits + [replace(h, score=floor - (i + 1) * 1e-6) for i, h in enumerate(extra)]
+
+
+def _stage[T](
+    name: str, run: Callable[[], T], timeout: float, degraded: list[str] | None
+) -> T | None:
+    """Run a model stage. With ``degraded``, a failure or timeout returns None.
+
+    A Python thread cannot be killed, so a stage that times out is abandoned and finishes
+    in the background; its result is ignored.
+    """
+    if degraded is None:
+        return run()
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        return pool.submit(run).result(timeout=timeout)
+    except Exception as exc:  # any model failure means: carry on without it
+        log.warning("retrieval_degraded", stage=name, error=type(exc).__name__)
+        degraded.append(name)
+        return None
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _missing_files(named: Sequence[Hit], present: Sequence[Hit]) -> list[Hit]:
