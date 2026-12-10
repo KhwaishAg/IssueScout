@@ -96,7 +96,3 @@ scripts/        measurement and safety checks (determinism, secrets, embedding c
 ## Design decisions worth reading
 
 Short decision records live in [`docs/decisions/`](docs/decisions/): the technology stack, how code is chunked, the choice of vector store, and why keyword statistics are computed per repository instead of globally.
-
-## License
-
-MIT
