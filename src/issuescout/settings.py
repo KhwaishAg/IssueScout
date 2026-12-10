@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     max_symbols_per_file: int = Field(3, gt=0, description="Symbols shown per file")
     agg_alpha: float = Field(0.10, ge=0, description="Credit for further chunks in a file")
     history_beta: float = Field(0.15, ge=0, description="Weight of the history term")
+    query_term_boost: float = Field(
+        2.0, ge=1, description="Keyword weight of paths, identifiers and errors"
+    )
     # Calibrated in Phase 2 (P2.5); unset until then.
     conf_high: float | None = None
     conf_medium: float | None = None

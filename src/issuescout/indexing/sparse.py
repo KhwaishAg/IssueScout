@@ -65,15 +65,24 @@ def sparse_document_vector(text: str, settings: Settings) -> SparseVector:
     return ordered, [merged[i] for i in ordered]
 
 
-def sparse_query_vector(text: str, idf: Callable[[int], float] | None = None) -> SparseVector:
+def sparse_query_vector(
+    text: str,
+    idf: Callable[[int], float] | None = None,
+    boost_text: str = "",
+    boost: float = 1.0,
+) -> SparseVector:
     """Query terms weighted by ``idf`` (1.0 each if omitted); repeats do not count extra.
+
+    Terms that also occur in ``boost_text`` (paths, identifiers and errors pulled from
+    the issue) have their weight multiplied by ``boost``.
 
     The weight is the term's IDF in the repository being searched, supplied by the caller
     from ``TermStats``. Documents hold only the term-frequency half of BM25, so the dot
     product Qdrant computes is the full BM25 sum.
     """
-    indices = sorted({term_index(t) for t in sparse_tokens(text)})
-    return indices, [idf(i) if idf else 1.0 for i in indices]
+    boosted = {term_index(t) for t in sparse_tokens(boost_text)}
+    indices = sorted({term_index(t) for t in sparse_tokens(text)} | boosted)
+    return indices, [(idf(i) if idf else 1.0) * (boost if i in boosted else 1.0) for i in indices]
 
 
 def document_terms(text: str) -> set[int]:

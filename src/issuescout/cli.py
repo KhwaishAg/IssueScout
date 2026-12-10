@@ -182,6 +182,7 @@ def query(
             settings=settings,
             encoder=make_encoder(settings) if search_mode != "sparse" else None,
             reranker=make_reranker(settings) if search_mode == "hybrid_rerank" else None,
+            use_query_builder=True,
         )[:top]
     except Exception as exc:
         typer.echo(f"error: query failed: {type(exc).__name__}: {exc}", err=True)

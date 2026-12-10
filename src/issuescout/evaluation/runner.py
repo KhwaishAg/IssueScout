@@ -106,6 +106,7 @@ def run_config(
             encoder=encoder,
             reranker=timed,
             collection=config.collection,
+            use_query_builder=config.query_builder,
         )
         search_ms = (time.perf_counter() - started) * 1000
         files = [f.path for f in rank_files(hits, settings.max_symbols_per_file)]

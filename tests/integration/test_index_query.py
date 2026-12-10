@@ -319,3 +319,28 @@ def test_sparse_only_index_creates_a_collection_without_a_dense_vector(
         assert files[0].path == "net/retry.py"
     finally:
         qdrant_client.delete_collection(name)
+
+
+def test_tc10_a_named_file_is_a_candidate_even_if_search_would_miss_it(
+    qdrant_client: QdrantClient, collection: str, repo: Path, settings: Settings
+) -> None:
+    """FR-RET-07: search may return only one chunk, but the named file still gets in."""
+    _index(qdrant_client, collection, repo, settings)
+    narrow = settings.model_copy(update={"sparse_top_k": 1})
+
+    def paths(query: str) -> list[str]:
+        files = search_files(
+            query,
+            client=qdrant_client,
+            repo_id=repo_id_for_name("demo"),
+            index_version=CLI_INDEX_VERSION,
+            mode="sparse",
+            settings=narrow,
+            collection=collection,
+            use_query_builder=True,
+        )
+        return [f.path for f in files]
+
+    words = "retry request fails with a timeout"
+    assert "net/retry.py" not in paths(words)
+    assert "net/session.py" in paths(words + "\nSee net/session.py please")
