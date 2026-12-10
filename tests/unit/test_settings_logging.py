@@ -29,8 +29,9 @@ def test_defaults_match_srs_appendix_b() -> None:
     assert s.max_repo_files == 20_000
     assert s.history_max_issues == 5_000
     assert s.dry_run is False
-    assert s.conf_high is None
-    assert s.conf_medium is None
+    # Appendix B: "calibrated in Phase 2" (eval/calibration.json).
+    assert s.conf_high is not None and s.conf_medium is not None
+    assert s.conf_medium < s.conf_high
 
 
 def test_settings_load_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:

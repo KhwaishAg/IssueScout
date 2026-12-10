@@ -13,7 +13,7 @@ This is my (Khwaish's) portfolio project for AI/ML and SDE roles. I will be aske
 ## Current status
 
 - Phase: 2 (Quality). Gate 1 met (docs/gate-1.md)
-- Next package: P2.5 Calibration and degraded mode
+- Next package: P2.6 Full ablation on the test split
 - Update these two lines whenever a package closes.
 
 ## How we work

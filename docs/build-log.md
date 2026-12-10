@@ -362,3 +362,23 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 - `agg_alpha`, `history_beta` and the similarity floor are at their starting values; they have not been tuned.
 
 **Done-when evidence.** A5 ran and is logged; `test_no_history_item_is_as_new_as_its_instance` and `test_a_fix_counts_only_at_commits_that_already_contain_it` pass.
+
+## P2.5 Calibration and degraded mode (2026-12-10)
+
+**Built.** `retrieval/confidence.py` (signal = top file score plus its lead over the fifth), `retrieval/pipeline.py` (`locate`, the full mode), degraded mode, `evaluation/calibration.py`, `scripts/calibrate.py`. Thresholds: high 1.2742, medium 0.0638.
+
+**Calibration** on 123 issues (23 Lite dev + 100 sampled from the full SWE-bench dev split, same six repositories, none in the test split). MLflow run `b8549341`, per-issue values in `eval/calibration.json`.
+
+| Label | Share of issues | Top file correct |
+| --- | --- | --- |
+| high | 30% | 70% (NFR-QLT-05 asks for at least 70%) |
+| medium | 60% | 32% |
+| low (bot stays silent) | 10% | 8% |
+
+**Caveat to state in the report.** 70% is measured on the data the threshold was fitted on. Five-fold cross-validation gives 66% (on 44 results), slightly under the target, so expect high-confidence precision in the mid 60s on new issues. Medium is weak: one in three.
+
+**Retrieval on this larger set:** Hit@1 0.415, Hit@5 0.821, Recall@10 0.760, MRR 0.585. Not comparable with the Lite numbers: these fixes often touch several files and Recall@10 counts all of them.
+
+**Decisions.** Degraded mode is opt-in (`degraded=[]`): the bot survives a crashed model, while benchmarks fail loudly instead of silently measuring a weaker pipeline. A degraded result is never labelled high.
+
+**Done-when evidence.** Precision at high confidence reported above; TC-25 passes (`test_tc25_a_failing_reranker_falls_back_to_the_fused_ranking`).

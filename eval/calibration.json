@@ -1,0 +1,646 @@
+{
+  "conf_high": 1.274198654611725,
+  "conf_medium": 0.06382740670507618,
+  "summary": {
+    "n": 123.0,
+    "high_share": 0.3008130081300813,
+    "high_precision": 0.7027027027027027,
+    "medium_share": 0.6016260162601627,
+    "medium_precision": 0.32432432432432434,
+    "low_share": 0.0975609756097561,
+    "low_precision": 0.08333333333333333,
+    "abstention_rate": 0.0975609756097561
+  },
+  "cross_validated_high_precision": 0.6590909090909091,
+  "cross_validated_high_support": 44,
+  "metrics": {
+    "hit@1": 0.4146341463414634,
+    "hit@5": 0.8211382113821138,
+    "recall@10": 0.759627727856226,
+    "mrr": 0.5853271389856756,
+    "ndcg@10": 0.5997334708793021,
+    "function_recall@10": 0.5335245023176057,
+    "n_instances": 123.0,
+    "n_with_gold_functions": 116.0
+  },
+  "mlflow_run": "b8549341410c4832a23f6be1c9518e0e",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2@233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "outcomes": [
+    {
+      "instance_id": "marshmallow-code__marshmallow-1229",
+      "signal": 1.6518220549666223,
+      "correct": true
+    },
+    {
+      "instance_id": "marshmallow-code__marshmallow-1252",
+      "signal": 1.095898357941521,
+      "correct": true
+    },
+    {
+      "instance_id": "marshmallow-code__marshmallow-1343",
+      "signal": 0.44005279347468573,
+      "correct": true
+    },
+    {
+      "instance_id": "marshmallow-code__marshmallow-1359",
+      "signal": 1.4965973526647964,
+      "correct": false
+    },
+    {
+      "instance_id": "marshmallow-code__marshmallow-1702",
+      "signal": 0.04448363109794049,
+      "correct": false
+    },
+    {
+      "instance_id": "marshmallow-code__marshmallow-2123",
+      "signal": 1.5577693802054626,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-763",
+      "signal": 1.3517836712234086,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-907",
+      "signal": 0.8046870434173815,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1026",
+      "signal": 0.020686449001781425,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1031",
+      "signal": 0.7041648146377275,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-980",
+      "signal": 1.3575743267791793,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1053",
+      "signal": 1.550826879597154,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1072",
+      "signal": 1.546451552333685,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1093",
+      "signal": 2.106418302159436,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1140",
+      "signal": 0.9292785430586926,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1154",
+      "signal": 1.4022238208091529,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1157",
+      "signal": 1.7562270510960942,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1160",
+      "signal": 1.7723381981723167,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1213",
+      "signal": 0.2822738669694249,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1218",
+      "signal": 2.0408979365968936,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1225",
+      "signal": 1.5734021967931362,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1216",
+      "signal": 0.9071377240988503,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1273",
+      "signal": 1.7493722633307272,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1349",
+      "signal": 0.8132338533316745,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1426",
+      "signal": 1.0553514411275955,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1448",
+      "signal": 1.8587939166629406,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1480",
+      "signal": 0.9617603689915045,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1518",
+      "signal": 0.30447775810630295,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1589",
+      "signal": 0.21131336182740346,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1606",
+      "signal": 0.4638134999439311,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1623",
+      "signal": 0.7929461191516824,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1737",
+      "signal": 1.4471083266568263,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1707",
+      "signal": 1.769380382957881,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1296",
+      "signal": 0.015296754676276024,
+      "correct": false
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1832",
+      "signal": 1.4614043926455877,
+      "correct": true
+    },
+    {
+      "instance_id": "pvlib__pvlib-python-1854",
+      "signal": 0.9078942697535567,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-793",
+      "signal": 1.5698107798596432,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-809",
+      "signal": 0.242660429857301,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-816",
+      "signal": 1.0859136481046865,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-839",
+      "signal": 1.3135061522562643,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-863",
+      "signal": 1.5155914177466734,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-866",
+      "signal": 0.333311478176893,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-897",
+      "signal": 0.8336187717994223,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-900",
+      "signal": 1.1224967620068742,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-901",
+      "signal": 1.141886727994026,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-916",
+      "signal": 0.7169884865307448,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-933",
+      "signal": 1.1606627469198152,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-955",
+      "signal": 1.9826204643621734,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-958",
+      "signal": 2.163896021717308,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-995",
+      "signal": 1.274198654611725,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1000",
+      "signal": 1.5827220436237401,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1033",
+      "signal": 0.6273494836797089,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1048",
+      "signal": 1.4892757918625006,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1076",
+      "signal": 1.418783629386548,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1090",
+      "signal": 2.2587198341264143,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1139",
+      "signal": 1.3603183687437412,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1241",
+      "signal": 1.9643523717810631,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1256",
+      "signal": 1.2957232209433296,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1334",
+      "signal": 0.472274820138069,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1365",
+      "signal": 1.1731567072181042,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1413",
+      "signal": 0.4597471973096785,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1416",
+      "signal": 1.7714613851014764,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1428",
+      "signal": 1.5312999462668695,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1539",
+      "signal": 1.125456063405596,
+      "correct": true
+    },
+    {
+      "instance_id": "pydicom__pydicom-1562",
+      "signal": 1.0181110214729054,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1598",
+      "signal": 0.23697500435353472,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1674",
+      "signal": 0.13294004302288054,
+      "correct": false
+    },
+    {
+      "instance_id": "pydicom__pydicom-1694",
+      "signal": 1.790105481183645,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-983",
+      "signal": 1.1864174792998132,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1030",
+      "signal": 0.025865448189517935,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1268",
+      "signal": 0.6908113022145821,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1262",
+      "signal": 1.3749999969099174,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1333",
+      "signal": 1.0493025181438504,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1364",
+      "signal": 0.16615477270994838,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1351",
+      "signal": 0.018098228996647522,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1417",
+      "signal": 0.12334553528193823,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1196",
+      "signal": 1.2585148361298646,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1614",
+      "signal": 0.22432776260944914,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1616",
+      "signal": 0.9162820420030698,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1866",
+      "signal": 0.3949671056678993,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1903",
+      "signal": 0.3094751020770052,
+      "correct": true
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1962",
+      "signal": 0.09885909028404392,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1959",
+      "signal": 0.09885909028404392,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-1978",
+      "signal": 1.068449243031084,
+      "correct": false
+    },
+    {
+      "instance_id": "pylint-dev__astroid-2023",
+      "signal": 0.18498382137212094,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-432",
+      "signal": 0.17065087579072352,
+      "correct": true
+    },
+    {
+      "instance_id": "pyvista__pyvista-3710",
+      "signal": 0.7182568691462323,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-3675",
+      "signal": 0.09014128784375433,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4226",
+      "signal": 0.7157677417776243,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4225",
+      "signal": 0.4861400186481681,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4311",
+      "signal": 0.6748895247716098,
+      "correct": true
+    },
+    {
+      "instance_id": "pyvista__pyvista-4315",
+      "signal": 0.37423916164661075,
+      "correct": true
+    },
+    {
+      "instance_id": "pyvista__pyvista-4329",
+      "signal": 0.24994882923315467,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4406",
+      "signal": 0.3145630780223597,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4414",
+      "signal": 0.26575169251661535,
+      "correct": false
+    },
+    {
+      "instance_id": "pyvista__pyvista-4417",
+      "signal": 0.2481466885498657,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-880",
+      "signal": 0.5343931001127117,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-905",
+      "signal": 0.6138521178194669,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-1517",
+      "signal": 0.15720721988463998,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-1625",
+      "signal": 1.7479693515463037,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-1733",
+      "signal": 0.02173304631185024,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-1763",
+      "signal": 0.13782203425509534,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2326",
+      "signal": 0.038170488226980326,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2386",
+      "signal": 0.1276267026519297,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2419",
+      "signal": 0.3919064964636587,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2509",
+      "signal": 0.6659381473486405,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2625",
+      "signal": 0.5472140086030266,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2846",
+      "signal": 0.20354961561666227,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2907",
+      "signal": 0.5191809109765825,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-2998",
+      "signal": 0.25433824069916067,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-3066",
+      "signal": 1.4877200165809543,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-3435",
+      "signal": 0.7623479641568434,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-3608",
+      "signal": 0.024066555879580807,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-3648",
+      "signal": 1.2160525852201887,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4043",
+      "signal": 0.058967465788421214,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4051",
+      "signal": 0.025018723177091945,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4041",
+      "signal": 0.06382740670507618,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4753",
+      "signal": 0.08817859036068726,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4777",
+      "signal": 0.7150584668964182,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-4997",
+      "signal": 0.6121871228492083,
+      "correct": true
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-5074",
+      "signal": 0.23773277671987836,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-5170",
+      "signal": 0.0042961168790821,
+      "correct": false
+    },
+    {
+      "instance_id": "sqlfluff__sqlfluff-5206",
+      "signal": 0.009915356891564123,
+      "correct": false
+    }
+  ]
+}
