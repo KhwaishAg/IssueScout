@@ -94,7 +94,8 @@ def retrieve_hits(
     if mode in ("dense", "hybrid", "hybrid_rerank"):
         if encoder is None:
             raise ValueError(f"{mode} mode needs an encoder")
-        dense = [float(x) for x in encoder.encode([query])[0]]
+        prefixed = settings.embedding_query_prefix + query
+        dense = [float(x) for x in encoder.encode([prefixed])[0]]
     if mode in ("sparse", "hybrid", "hybrid_rerank"):
         # IDF comes from this repository's own statistics, not from the collection (see
         # indexing/termstats.py), so the ranking cannot depend on what else is indexed.

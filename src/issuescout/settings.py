@@ -40,17 +40,19 @@ class Settings(BaseSettings):
     window_lines: int = Field(60, gt=0, description="Line-window size for fallback chunking")
     window_overlap_lines: int = Field(10, ge=0, description="Overlap between line windows")
 
-    # Encoders (SRS 4.3 step 7, 5.2). The model is a provisional baseline: P2.2 picks the real
-    # one by measurement. Qwen3-Embedding-0.6B (an SRS shortlist model) was tried first and
-    # managed well under 1 chunk/s on CPU, so it cannot meet the indexing-speed target here.
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    embedding_revision: str | None = None  # pin to a commit hash once P2.2 chooses a model
+    # Encoders (SRS 4.3 step 7, 5.2). Chosen by measurement, see
+    # docs/decisions/0006-embedding-and-reranker-models.md. Revisions are pinned so a model
+    # updated upstream cannot silently change benchmark numbers.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_revision: str | None = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+    # Instruction the model card asks for in front of a search query (not in front of code).
+    embedding_query_prefix: str = "Represent this sentence for searching relevant passages: "
     embedding_max_seq_length: int = Field(512, gt=0, description="Token cap per chunk")
     dense_batch_size: int = Field(32, gt=0, description="Chunks per encoder batch")
     embedding_cache_dir: Path = Path(".embedding_cache")
-    # Cross-encoder reranker (SRS 5.2, 5.3). Provisional until the P2.2 decision record.
-    reranker_model: str = "BAAI/bge-reranker-base"
-    reranker_revision: str | None = None
+    # Cross-encoder reranker (SRS 5.2, 5.3; decision record 0006).
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    reranker_revision: str | None = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
     reranker_max_length: int = Field(512, gt=0, description="Tokens per (query, chunk) pair")
     reranker_batch_size: int = Field(16, gt=0, description="Pairs scored per forward pass")
     # Sparse term weighting (BM25 TF part; Qdrant applies IDF). avgdl is a placeholder

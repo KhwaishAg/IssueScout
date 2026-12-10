@@ -65,6 +65,7 @@ def run_params(
     if cfg.needs_dense:
         params["embedding_model"] = model_id or settings.embedding_model
         params["embedding_max_seq_length"] = settings.embedding_max_seq_length
+        params["embedding_query_prefix"] = settings.embedding_query_prefix
     if cfg.mode in ("hybrid", "hybrid_rerank"):
         params["fused_top_k"] = settings.fused_top_k
     if cfg.needs_reranker:
