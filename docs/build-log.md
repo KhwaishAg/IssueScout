@@ -314,3 +314,7 @@ Work is on branch `p2.2-reranker-model-selection` (WIP commit, not merged to mai
 4. Write the decision record (next number is 0006), add unit tests for the rerank stage (fake reranker), run the full suite, update this log, merge.
 
 **Housekeeping.** The Hugging Face model cache was emptied to free disk (about 11.9 GB free on C:); models re-download on demand. Docker containers are still running (idle).
+
+## P2.2 update (2026-12-10)
+
+Models chosen and pinned (decision record 0006): `bge-small-en-v1.5` and `ms-marco-MiniLM-L-6-v2`. A2 with the new model: Recall@10 0.739 (was 0.609), Hit@1 0.391 (was 0.174), MLflow run `d47b4080`. A3 and A4 still to run: the C: drive filled up during A3. P2.3 (branch `p2.3-query-builder`) and P2.4 (branch `p2.4-scoring-history`, worktree `../IssueScout-p23`) have code and tests but no benchmark runs. The benchmark repository clones were deleted to free space and are re-cloned automatically by the next run.

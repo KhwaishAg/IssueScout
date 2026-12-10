@@ -50,6 +50,19 @@ quality as configuration A4 on dev (with the Phase 1 embedding model):
 its quality, so the recall difference SRS 9.1 asks us to report is zero on dev.
 `bge-reranker-v2-m3` was not measured: it needs several times the compute of the base model.
 
+## Confirmation on the full index
+
+Configuration A2 (embedding search over whole repositories, dev split, 23 instances):
+
+| Embedding model | Hit@1 | Recall@10 | MRR | nDCG@10 | function Recall@10 |
+| --- | --- | --- | --- | --- | --- |
+| all-MiniLM-L6-v2 (run `8c39e9a0`) | 0.174 | 0.609 | 0.317 | 0.376 | 0.333 |
+| **bge-small-en-v1.5** (run `d47b4080`) | **0.391** | **0.739** | **0.525** | **0.574** | **0.524** |
+
+The gain from the screening holds. Embedding search alone now equals keyword search on
+Recall@10. Indexing ran at 10.9 chunks/s including cached chunks. A3 and A4 with this
+model had not completed when this was written (the disk filled during A3).
+
 ## Consequences
 
 * **NFR-PERF-06 (Should, 12 chunks/s) is not met:** 7.1 chunks/s. We accept this for the
