@@ -328,3 +328,16 @@ Models chosen and pinned (decision record 0006): `bge-small-en-v1.5` and `ms-mar
 **Done-when evidence.** NFR-PERF-04 met by the lighter reranker (p95 2.5 s for 30 candidates, budget 8 s); decision record written.
 
 **Operations.** The C: drive filled during a run. Benchmark state now lives on another drive via `STATE_DIR`.
+
+## P2.3 Query builder: dev results (2026-12-10)
+
+**Built.** `retrieval/query.py`: removes template headings, comments and images; extracts paths, identifiers and error strings (double weight in keyword search); truncates long issues (FR-RET-10); files named in the issue are always candidates (FR-RET-07); test files are excluded unless the issue mentions tests. TC-10 and ten sample-issue tests pass.
+
+| Config | Hit@1 | Hit@5 | Recall@10 | MRR | nDCG@10 | MLflow run |
+| --- | --- | --- | --- | --- | --- | --- |
+| A4 | 0.391 | 0.783 | 0.913 | 0.553 | 0.638 | `191a4187` |
+| A4Q (A4 + query builder) | 0.435 | 0.783 | 0.870 | 0.578 | 0.643 | `643d3f7e` |
+
+**Reading.** Mixed. One more issue has the right file first, one fewer has it in the top 10. Both are single-instance changes on 23, so neither is evidence on its own. A4 reproduced the earlier MiniLM result exactly with the pinned revision. Which part of the query builder loses the instance (test exclusion is the first suspect) is still to be checked on the per-instance results.
+
+**Not yet run.** A4S and A5 (P2.4): the disk guard stopped the run at under 1 GB free.
