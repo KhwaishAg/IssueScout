@@ -35,6 +35,7 @@ from issuescout.indexing.pipeline import (
 from issuescout.indexing.source import SourceError, default_name, is_remote, resolve_source
 from issuescout.logging import configure_logging
 from issuescout.retrieval.baseline import RankedFile, search_files
+from issuescout.retrieval.rerank import CrossEncoderReranker, Reranker
 from issuescout.settings import Settings, get_settings
 from issuescout.storage.qdrant import make_client
 
@@ -62,6 +63,11 @@ def main() -> None:
 def make_encoder(settings: Settings) -> DenseEncoder:
     """The dense encoder for this run. A function so tests can substitute a fake."""
     return SentenceTransformerEncoder.from_settings(settings)
+
+
+def make_reranker(settings: Settings) -> Reranker:
+    """The cross-encoder for this run. A function so tests can substitute a fake."""
+    return CrossEncoderReranker.from_settings(settings)
 
 
 @app.command()
@@ -150,17 +156,21 @@ def query(
     text: Annotated[str, typer.Argument(help="Issue text or question to search for.")],
     repo: Annotated[str, typer.Option(help="Repository name given to `index`.")],
     mode: Annotated[
-        str, typer.Option(help="'sparse' (keywords) or 'dense' (embeddings).")
+        str, typer.Option(help="'sparse', 'dense', 'hybrid' or 'hybrid_rerank'.")
     ] = "sparse",
     top: Annotated[int, typer.Option(min=1, help="Files to show.")] = 10,
     as_json: JsonOption = False,
 ) -> None:
     """Print the files and functions most likely related to the text."""
-    if mode not in ("sparse", "dense", "hybrid"):
-        raise typer.BadParameter("must be 'sparse', 'dense' or 'hybrid'", param_hint="--mode")
-    search_mode: Literal["sparse", "dense", "hybrid"] = (
-        "dense" if mode == "dense" else "hybrid" if mode == "hybrid" else "sparse"
-    )
+    modes: dict[str, Literal["sparse", "dense", "hybrid", "hybrid_rerank"]] = {
+        "sparse": "sparse",
+        "dense": "dense",
+        "hybrid": "hybrid",
+        "hybrid_rerank": "hybrid_rerank",
+    }
+    if mode not in modes:
+        raise typer.BadParameter(f"must be one of {', '.join(modes)}", param_hint="--mode")
+    search_mode = modes[mode]
     settings = get_settings()
     try:
         files = search_files(
@@ -170,7 +180,8 @@ def query(
             index_version=CLI_INDEX_VERSION,
             mode=search_mode,
             settings=settings,
-            encoder=make_encoder(settings) if search_mode in ("dense", "hybrid") else None,
+            encoder=make_encoder(settings) if search_mode != "sparse" else None,
+            reranker=make_reranker(settings) if search_mode == "hybrid_rerank" else None,
         )[:top]
     except Exception as exc:
         typer.echo(f"error: query failed: {type(exc).__name__}: {exc}", err=True)
@@ -328,8 +339,9 @@ def eval_command(
             cfg = CONFIGS[name]
             encoder = make_encoder(settings) if cfg.needs_dense else None
             cache = EmbeddingCache(settings.state_dir / "embeddings") if cfg.needs_dense else None
+            reranker = make_reranker(settings) if cfg.needs_reranker else None
             typer.echo(
-                f"\n== {cfg.name}: {cfg.description} ({split_name}, {len(prepared)} instances)"
+                f"\n=={cfg.name}: {cfg.description} ({split_name}, {len(prepared)} instances)"
             )
             result = run_config(
                 prepared,
@@ -339,6 +351,7 @@ def eval_command(
                 client=client,
                 encoder=encoder,
                 cache=cache,
+                reranker=reranker,
             )
             run_id = None
             if not no_log:
@@ -346,6 +359,7 @@ def eval_command(
                     result,
                     settings,
                     model_id=encoder.model_id if encoder else None,
+                    reranker_id=reranker.model_id if reranker else None,
                     freeze_id=freeze_id,
                 )
             _print_run(result, run_id)
@@ -365,6 +379,8 @@ def _print_run(result: RunResult, run_id: str | None) -> None:
             f"  function Recall@10 {m['function_recall@10']:.3f} "
             f"(on {int(m['n_with_gold_functions'])} instances with gold functions)"
         )
+    if "rerank_p50" in lat:
+        typer.echo(f"  rerank p50 {lat['rerank_p50']:.0f} ms, p95 {lat['rerank_p95']:.0f} ms")
     typer.echo(
         f"  search p50 {lat['search_p50']:.0f} ms, p95 {lat['search_p95']:.0f} ms | "
         f"indexed {int(ix['chunks_indexed'])} chunks in {ix['index_seconds']:.0f}s "

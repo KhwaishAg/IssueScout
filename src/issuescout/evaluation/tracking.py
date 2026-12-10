@@ -35,7 +35,12 @@ def code_version(start: Path | None = None) -> tuple[str, bool]:
         return "unknown", True
 
 
-def run_params(result: RunResult, settings: Settings, model_id: str | None) -> dict[str, Any]:
+def run_params(
+    result: RunResult,
+    settings: Settings,
+    model_id: str | None,
+    reranker_id: str | None = None,
+) -> dict[str, Any]:
     """Everything that determines the retrieval outcome, as flat MLflow parameters."""
     cfg = result.config
     params: dict[str, Any] = {
@@ -60,6 +65,13 @@ def run_params(result: RunResult, settings: Settings, model_id: str | None) -> d
     if cfg.needs_dense:
         params["embedding_model"] = model_id or settings.embedding_model
         params["embedding_max_seq_length"] = settings.embedding_max_seq_length
+        params["embedding_query_prefix"] = settings.embedding_query_prefix
+    if cfg.mode in ("hybrid", "hybrid_rerank"):
+        params["fused_top_k"] = settings.fused_top_k
+    if cfg.needs_reranker:
+        params["reranker"] = reranker_id or settings.reranker_model
+        params["rerank_depth"] = settings.rerank_depth
+        params["reranker_max_length"] = settings.reranker_max_length
     return params
 
 
@@ -130,6 +142,7 @@ def instance_record(i: Any) -> dict[str, Any]:
         "top_files": list(i.ranked_files[:10]),
         "top_functions": list(i.ranked_functions[:10]),
         "search_ms": round(i.search_ms, 1),
+        "rerank_ms": None if i.rerank_ms is None else round(i.rerank_ms, 1),
         "index_points": i.index_points,
         "sync_mode": i.sync_mode,
     }
@@ -140,12 +153,13 @@ def log_run(
     settings: Settings,
     *,
     model_id: str | None,
+    reranker_id: str | None = None,
     freeze_id: str | None = None,
     experiment: str = EXPERIMENT,
 ) -> str:
     """Write one finished run to MLflow and return its run ID."""
     commit, dirty = code_version()
-    params = run_params(result, settings, model_id)
+    params = run_params(result, settings, model_id, reranker_id)
     digest = config_hash(params)
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
     mlflow.set_experiment(experiment)

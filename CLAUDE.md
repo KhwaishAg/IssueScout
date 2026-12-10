@@ -13,7 +13,7 @@ This is my (Khwaish's) portfolio project for AI/ML and SDE roles. I will be aske
 ## Current status
 
 - Phase: 2 (Quality). Gate 1 met (docs/gate-1.md)
-- Next package: P2.2 Reranker and model selection
+- Next package: P2.3 Query builder (code on branch p2.3-query-builder; P2.4 code on p2.4-scoring-history; both need dev runs)
 - Update these two lines whenever a package closes.
 
 ## How we work

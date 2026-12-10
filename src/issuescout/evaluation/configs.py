@@ -14,7 +14,7 @@ from typing import Literal
 class AblationConfig:
     name: str
     chunking: Literal["lines", "ast"]
-    mode: Literal["sparse", "dense", "hybrid"]
+    mode: Literal["sparse", "dense", "hybrid", "hybrid_rerank"]
     description: str
     index: str | None = None  # name of the configuration whose index this one reuses
 
@@ -25,7 +25,11 @@ class AblationConfig:
 
     @property
     def needs_dense(self) -> bool:
-        return self.mode in ("dense", "hybrid")
+        return self.mode in ("dense", "hybrid", "hybrid_rerank")
+
+    @property
+    def needs_reranker(self) -> bool:
+        return self.mode == "hybrid_rerank"
 
 
 CONFIGS: dict[str, AblationConfig] = {
@@ -38,5 +42,12 @@ CONFIGS: dict[str, AblationConfig] = {
         "hybrid",
         "function-level chunks, keyword and embedding search fused (RRF)",
         index="A2",  # same chunks and both vectors as A2: no second index
+    ),
+    "A4": AblationConfig(
+        "A4",
+        "ast",
+        "hybrid_rerank",
+        "A3 plus a cross-encoder rescoring the top 30 fused chunks",
+        index="A2",
     ),
 }

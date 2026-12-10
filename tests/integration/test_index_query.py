@@ -137,12 +137,37 @@ def test_dense_query_finds_the_chunk_with_identical_text(
         repo_id=repo_id_for_name("demo"),
         index_version=CLI_INDEX_VERSION,
         mode="dense",
-        settings=settings,
+        # No query instruction: the fake encoder only matches byte-identical text.
+        settings=settings.model_copy(update={"embedding_query_prefix": ""}),
         encoder=FakeEncoder(),
         collection=collection,
     )
     assert files[0].path == "net/session.py"
     assert files[0].symbols[0].symbol == "net.session.open_socket"
+
+
+def test_the_query_instruction_is_put_in_front_of_the_query(
+    qdrant_client: QdrantClient, collection: str, repo: Path, settings: Settings
+) -> None:
+    _index(qdrant_client, collection, repo, settings)
+    seen: list[str] = []
+
+    class Recording(FakeEncoder):
+        def encode(self, texts):  # type: ignore[no-untyped-def]
+            seen.extend(texts)
+            return super().encode(texts)
+
+    search_files(
+        "socket error",
+        client=qdrant_client,
+        repo_id=repo_id_for_name("demo"),
+        index_version=CLI_INDEX_VERSION,
+        mode="dense",
+        settings=settings.model_copy(update={"embedding_query_prefix": "Query: "}),
+        encoder=Recording(),
+        collection=collection,
+    )
+    assert seen == ["Query: socket error"]
 
 
 def test_reindexing_unchanged_tree_changes_nothing_and_reuses_embeddings(
