@@ -8,8 +8,8 @@ indexing cost together, so one run is one complete, comparable record.
 
 import time
 from collections import defaultdict
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 
 from issuescout.evaluation.commit_sync import SyncStats
 from issuescout.evaluation.configs import AblationConfig
@@ -99,66 +99,116 @@ def run_config(
     ``history_for`` gives an instance's history scores per file; it is required by a
     configuration with history and ignored otherwise.
     """
+    return run_variants(
+        prepared,
+        {config.name: settings},
+        config=config,
+        split=split,
+        client=client,
+        encoder=encoder,
+        cache=cache,
+        reranker=reranker,
+        history_for=history_for,
+    )[config.name]
+
+
+def run_variants(
+    prepared: list[PreparedInstance],
+    variants: Mapping[str, Settings],
+    *,
+    config: AblationConfig,
+    split: str,
+    client: QdrantClient,
+    encoder: DenseEncoder | None,
+    cache: EmbeddingCache | None,
+    reranker: Reranker | None = None,
+    history_for: Callable[[EvalInstance], dict[str, float]] | None = None,
+) -> dict[str, RunResult]:
+    """Score every instance once per variant of the search settings, on one shared index.
+
+    The index is built with the first variant's settings, so variants may differ only in
+    how they search. Each result's configuration carries the variant's name.
+    """
     if config.history and history_for is None:
         raise ValueError(f"configuration {config.name} needs a history source")
-    result = RunResult(config=config, split=split)
+    indexing_settings = next(iter(variants.values()))
+    if len({_index_shape(s) for s in variants.values()}) > 1:
+        raise ValueError("variants share one index, so their chunking settings must match")
+    results = {name: RunResult(config=replace(config, name=name), split=split) for name in variants}
     syncs: list[SyncStats] = []
     timed = TimedReranker(reranker) if reranker is not None else None
 
     def visit(item: PreparedInstance, stats: SyncStats) -> None:
         inst = item.instance
         repo_id = repo_id_for_name(inst.repo)
-        started = time.perf_counter()
-        hits = retrieve_hits(
-            inst.problem_statement,
-            client=client,
-            repo_id=repo_id,
-            index_version=CLI_INDEX_VERSION,
-            mode=config.mode,
-            settings=settings,
-            encoder=encoder,
-            reranker=timed,
-            collection=config.collection,
-            use_query_builder=config.query_builder,
-        )
-        search_ms = (time.perf_counter() - started) * 1000
-        if config.file_score:
-            past = history_for(inst) if config.history and history_for else {}
-            ranked = aggregate_files(hits, settings, logits=config.needs_reranker, history=past)
-        else:
-            ranked = rank_files(hits, settings.max_symbols_per_file)
-        files = [f.path for f in ranked]
-        gold = set(inst.gold_files)
-        rank = next((i for i, path in enumerate(files, 1) if path in gold), None)
         syncs.append(stats)
-        result.instances.append(
-            InstanceResult(
-                instance_id=inst.instance_id,
-                repo=inst.repo,
-                gold_files=inst.gold_files,
-                gold_functions=inst.gold_functions,
-                ranked_files=tuple(files[:SHOWN]),
-                ranked_functions=tuple(rank_functions(hits)[:SHOWN]),
-                gold_file_rank=rank,
-                search_ms=search_ms,
-                rerank_ms=timed.last_seconds * 1000 if timed is not None else None,
-                index_points=count_points(client, repo_id=repo_id, collection=config.collection),
-                sync_mode=stats.mode,
-                confidence_signal=signal(ranked) if config.file_score else None,
+        points = count_points(client, repo_id=repo_id, collection=config.collection)
+        for name, settings in variants.items():
+            started = time.perf_counter()
+            hits = retrieve_hits(
+                inst.problem_statement,
+                client=client,
+                repo_id=repo_id,
+                index_version=CLI_INDEX_VERSION,
+                mode=config.mode,
+                settings=settings,
+                encoder=encoder,
+                reranker=timed,
+                collection=config.collection,
+                use_query_builder=config.query_builder,
             )
-        )
+            search_ms = (time.perf_counter() - started) * 1000
+            if config.file_score:
+                past = history_for(inst) if config.history and history_for else {}
+                ranked = aggregate_files(hits, settings, logits=config.needs_reranker, history=past)
+            else:
+                ranked = rank_files(hits, settings.max_symbols_per_file)
+            files = [f.path for f in ranked]
+            gold = set(inst.gold_files)
+            rank = next((i for i, path in enumerate(files, 1) if path in gold), None)
+            results[name].instances.append(
+                InstanceResult(
+                    instance_id=inst.instance_id,
+                    repo=inst.repo,
+                    gold_files=inst.gold_files,
+                    gold_functions=inst.gold_functions,
+                    ranked_files=tuple(files[:SHOWN]),
+                    ranked_functions=tuple(rank_functions(hits)[:SHOWN]),
+                    gold_file_rank=rank,
+                    search_ms=search_ms,
+                    rerank_ms=timed.last_seconds * 1000 if timed is not None else None,
+                    index_points=points,
+                    sync_mode=stats.mode,
+                    confidence_signal=signal(ranked) if config.file_score else None,
+                )
+            )
 
     walk_split(
         prepared,
-        settings,
+        indexing_settings,
         config=config,
         client=client,
         encoder=encoder,
         cache=cache,
         visit=visit,
     )
+    for result in results.values():
+        _summarise(result, syncs)
+    return results
 
-    function_level = config.chunking == "ast"
+
+def _index_shape(settings: Settings) -> tuple[int, int, int, int]:
+    return (
+        settings.chunk_max_tokens,
+        settings.chunk_overlap_tokens,
+        settings.window_lines,
+        settings.window_overlap_lines,
+    )
+
+
+def _summarise(result: RunResult, syncs: list[SyncStats]) -> None:
+    """Fill in the aggregate metrics, latencies and indexing cost from the instances."""
+    function_level = result.config.chunking == "ast"
     result.metrics = score(result.instances, function_level)
     by_repo: dict[str, list[InstanceResult]] = defaultdict(list)
     for inst_result in result.instances:
@@ -186,4 +236,3 @@ def run_config(
         "index_points_mean": mean([float(p) for p in points]),
         "index_points_max": float(max(points)),
     }
-    return result
