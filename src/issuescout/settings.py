@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     lock_ttl_seconds: float = Field(300.0, gt=0, description="A dead worker's lock expires")
     lock_wait_seconds: float = Field(30.0, ge=0, description="Wait when a repository is busy")
     queue_prefix: str = ""  # lets tests use their own queues
+    sync_delay_seconds: float = Field(60.0, ge=0, description="Pushes this close are merged")
 
     # How long records are kept (SRS 6.5).
     delivery_ttl_days: int = Field(7, gt=0, description="Webhook dedupe records")

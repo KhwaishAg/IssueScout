@@ -9,6 +9,7 @@ from issuescout.workers.services import build_services
 
 settings = get_settings()
 configure_logging(settings.log_level)
-services = build_services(settings)
 app = make_celery(settings)
-register(app, JobRunner(settings, services.store, CeleryQueue(app, settings), handlers(services)))
+queue = CeleryQueue(app, settings)
+services = build_services(settings, queue.publish)
+register(app, JobRunner(settings, services.store, queue, handlers(services)))

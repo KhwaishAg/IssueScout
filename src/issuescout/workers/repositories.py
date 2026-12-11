@@ -11,10 +11,16 @@ import structlog
 
 from issuescout.indexing.mirror import RepoMirror, token_env
 from issuescout.indexing.pipeline import termstats_store
-from issuescout.indexing.repository import IndexTarget, RepositoryTooLarge, build_index
+from issuescout.indexing.repository import (
+    IndexTarget,
+    RepositoryTooLarge,
+    build_index,
+    sync_index,
+)
 from issuescout.storage.mongo import RepoStatus
-from issuescout.storage.qdrant import delete_other_versions, delete_repository
-from issuescout.workers.jobs import Job
+from issuescout.storage.qdrant import count_points, delete_other_versions, delete_repository
+from issuescout.workers.jobs import Job, JobType, new_job
+from issuescout.workers.runner import Postpone
 from issuescout.workers.services import Services
 
 log = structlog.get_logger()
@@ -89,6 +95,53 @@ def index_full(services: Services, job: Job) -> None:
             store.set_repository_status(repo_id, RepoStatus.FAILED, type(exc).__name__)
         raise
     store.activate_index(repo_id, version, commit, {"files": stats.files, "chunks": stats.chunks})
+
+
+def index_sync(services: Services, job: Job) -> None:
+    """Bring the live index up to the head of the default branch (SRS 4.4).
+
+    It always syncs to the current head, not to the commit that triggered it, so a burst of
+    pushes is handled by the first job and the rest find nothing left to do (FR-SYN-05).
+    """
+    record = services.store.repository(job.repo_id)
+    if record is None:
+        return
+    version, indexed = record["active_index_version"], record["indexed_sha"]
+    if version is None:
+        if record["status"] == RepoStatus.INDEXING:
+            raise Postpone(services.settings.lock_wait_seconds, "the first index is running")
+        return
+    branch = record["default_branch"]
+    mirror = open_mirror(
+        services, record["installation_id"], job.repo_id, record["full_name"], branch
+    )
+    head = mirror.head(branch)
+    if head == indexed:
+        return
+    if not (mirror.has_commit(indexed) and mirror.is_ancestor(indexed, head)):
+        # A force push removed the commit we indexed, so a diff would be wrong (FR-SYN-06).
+        log.warning("history_rewritten", repo_id=job.repo_id)
+        services.schedule(
+            new_job(
+                JobType.INDEX_FULL,
+                record["installation_id"],
+                job.repo_id,
+                {"repo": record["full_name"]},
+                job.correlation_id,
+            )
+        )
+        return
+    target = index_target(services, record["installation_id"], job.repo_id, version)
+    sync_index(mirror, indexed, head, target, _excluded(record))
+    chunks = count_points(
+        services.qdrant,
+        repo_id=job.repo_id,
+        index_version=version,
+        collection=target.collection,
+    )
+    services.store.activate_index(
+        job.repo_id, version, head, {**record["counts"], "chunks": chunks}
+    )
 
 
 def _excluded(record: dict[str, Any]) -> list[str]:

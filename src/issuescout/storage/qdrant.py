@@ -435,6 +435,14 @@ def delete_paths(
         client.delete(collection, points_selector=models.FilterSelector(filter=scope), wait=True)
 
 
+def delete_points(
+    client: QdrantClient, ids: Sequence[str], collection: str = CODE_COLLECTION
+) -> None:
+    for start in range(0, len(ids), 1000):
+        batch: list[models.ExtendedPointId] = list(ids[start : start + 1000])
+        client.delete(collection, points_selector=models.PointIdsList(points=batch), wait=True)
+
+
 def delete_stale_points(
     client: QdrantClient,
     *,

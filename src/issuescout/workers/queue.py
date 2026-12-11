@@ -67,6 +67,9 @@ class CeleryQueue:
         self.settings = settings
 
     def publish(self, job: Job, delay_seconds: float = 0) -> None:
+        if job.type == JobType.INDEX_SYNC and not delay_seconds:
+            # Wait a little, so pushes that follow closely are synced together.
+            delay_seconds = self.settings.sync_delay_seconds
         name = queue_name(self.settings, QUEUE_FOR[job.type])
         options: dict[str, Any] = {"queue": name}
         if delay_seconds:
