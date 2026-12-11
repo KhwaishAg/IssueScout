@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     sparse_avgdl: float = Field(120.0, gt=0)
 
     # Generation (Appendix B)
+    llm_api_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-20b"  # used when GROQ_API_KEY is set
+    groq_api_key: SecretStr | None = None
+    ollama_url: str = "http://127.0.0.1:11434/v1"
+    ollama_model: str = ""  # local fallback; empty turns it off
     llm_timeout_seconds: int = Field(20, gt=0, description="Hard limit on generation")
     llm_max_output_tokens: int = Field(500, gt=0, description="Output cap per response")
 

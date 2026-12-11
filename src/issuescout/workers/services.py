@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from issuescout.generation.llm import ChatModel, chat_model
 from issuescout.github.client import GitHubClient
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache, SentenceTransformerEncoder
 from issuescout.retrieval.rerank import CrossEncoderReranker, Reranker
@@ -22,6 +23,7 @@ class Services:
     cache: EmbeddingCache
     reranker: Reranker
     schedule: Callable[[Job], None]  # queue a follow-up job
+    llm: ChatModel | None = None  # None: comments list files without prose
 
 
 def build_services(settings: Settings, schedule: Callable[[Job], None]) -> Services:
@@ -37,4 +39,5 @@ def build_services(settings: Settings, schedule: Callable[[Job], None]) -> Servi
         cache=EmbeddingCache(settings.state_dir / "embeddings"),
         reranker=CrossEncoderReranker.from_settings(settings),
         schedule=schedule,
+        llm=chat_model(settings),
     )
