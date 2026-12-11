@@ -532,3 +532,14 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 **Not built.** The daily check that the index matches the branch head (FR-SYN-08) needs the scheduler.
 
 **Done-when evidence.** TC-07, TC-08 and TC-09 pass in `tests/integration/test_incremental_sync.py`.
+
+## P3.7 Live history (2026-12-11)
+
+**Built.** `github/history.py` (GraphQL queries), `workers/history.py` (ingest after install, add on close), and the `issues` collection of SRS 6.2.
+
+**Decisions (interview material).**
+- **GraphQL, not REST:** one query returns 50 issues with their closing pull requests and changed files; REST would take several calls per issue.
+- **A second search function, with the same rule.** Past issues live in their own collection and are searched only by `search_issues`, which requires a repository ID like `search_code`. The security test covers both.
+- **History is fetched by a separate job after indexing**, so a failure there does not stop the code index from being usable.
+
+**Done-when evidence.** Tested against the fake GitHub in `tests/integration/test_live_history.py`. **Not yet checked on the real sandbox**, which has no closed issues with merged pull requests.
