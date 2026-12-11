@@ -1,0 +1,5 @@
+{
+  "recall@10": 0.913,
+  "measured": "2026-12-11, 23 development issues, full pipeline (issuescout gate)",
+  "reason": "First baseline. Raise or lower it only together with the change that explains the difference."
+}
