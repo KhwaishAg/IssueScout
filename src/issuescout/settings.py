@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     github_api_url: str = "https://api.github.com"
     github_rate_limit_floor: int = Field(100, ge=0, description="Pause below this many calls left")
     github_timeout_seconds: float = Field(20.0, gt=0)
+    github_app_slug: str = "issuescout"  # how users mention the bot: @<slug>
+
+    # Webhook gateway (SRS 8.1).
+    webhook_max_bytes: int = Field(5_000_000, gt=0, description="Larger bodies get HTTP 413")
 
     # SWE-bench: bare mirrors of the benchmark repositories live under state_dir/swebench.
     # Local state: clones of remote repositories for the CLI.

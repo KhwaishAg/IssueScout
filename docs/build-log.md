@@ -480,3 +480,15 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - The key in `.env` had both real newlines and `\n` written out, which leaves blank lines that make a PEM key unreadable. The loader now drops them.
 
 **Done-when evidence.** The app (`issuescout-dev-khwaishag[bot]`) posted and edited [a comment on the sandbox](https://github.com/KhwaishAg/issuescout-sandbox/issues/1#issuecomment-7621962813), with the owner's approval. `test_no_token_or_key_reaches_the_logs` passes.
+
+## P3.3 Webhook gateway (2026-12-11)
+
+**Built.** `api/app.py` (`POST /webhooks/github`, `/healthz`, `/readyz`), `api/routing.py` (event to jobs), `workers/jobs.py` (the job envelope of SRS 8.4). New setting `webhook_max_bytes`.
+
+**Decisions (interview material).**
+- **Verify the signature on the raw bytes, with a constant-time comparison**, before parsing anything.
+- **Record the delivery, then queue; undo the record if queueing fails** and answer 503. Otherwise GitHub's redelivery would be dropped as a repeat and the event lost (NFR-REL-01).
+- **Routing is a pure function**, so each row of the event table is tested without a server.
+- **Job IDs derive from the delivery ID**, so the same webhook always makes the same job.
+
+**Done-when evidence.** `test_tc01_...` and `test_tc02_...` pass in `tests/unit/test_webhook_gateway.py`.
