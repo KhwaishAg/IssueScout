@@ -13,7 +13,7 @@ This is my (Khwaish's) portfolio project for AI/ML and SDE roles. I will be aske
 ## Current status
 
 - Phase: 3 (GitHub App). Gates 1 and 2 passed (docs/gate-1.md, docs/gate-2.md)
-- Next package: P3.2 GitHub client
+- Next package: P3.3 Webhook gateway
 - Update these two lines whenever a package closes.
 
 ## How we work

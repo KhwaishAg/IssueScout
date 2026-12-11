@@ -468,3 +468,15 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 **Not built yet.** Reducing 180-day-old responses and feedback to counts (SRS 6.5) is a scheduled job, left for when the scheduler exists.
 
 **Done-when evidence.** `test_the_same_delivery_id_cannot_be_inserted_twice` and the other state store tests pass against a real MongoDB.
+
+## P3.2 GitHub client (2026-12-11)
+
+**Built.** `github/auth.py` (app JWT), `github/client.py` (installation tokens, rate limits, pagination, GraphQL, post and edit comment, dry run), and a fake GitHub server in `tests/stubs/github.py`. New dependencies: `pyjwt[crypto]` (approved by the owner), `fastapi` and `uvicorn` (already in the stack).
+
+**Decisions (interview material).**
+- **Tokens only in a Python dictionary**, in a class with no `repr`, so a traceback or log line cannot print one. A test runs a whole flow with debug logging and searches the output for the token and the key.
+- **Dry run lives in the client**, in the two methods that write, so no caller can forget it.
+- **A fake server that speaks HTTP** rather than mocked methods: it checks the JWT signature, so a broken login fails in tests.
+- The key in `.env` had both real newlines and `\n` written out, which leaves blank lines that make a PEM key unreadable. The loader now drops them.
+
+**Done-when evidence.** The app (`issuescout-dev-khwaishag[bot]`) posted and edited [a comment on the sandbox](https://github.com/KhwaishAg/issuescout-sandbox/issues/1#issuecomment-7621962813), with the owner's approval. `test_no_token_or_key_reaches_the_logs` passes.
