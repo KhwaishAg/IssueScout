@@ -388,3 +388,37 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 **Sample.** The test run uses a stratified sample of 100 of the 300 test instances (each repository keeps its share, fixed seed), chosen by the owner to save time. The report must say so.
 
 **GPU for indexing.** An RTX 3050 laptop GPU embeds 194 chunks/s against 18 on the CPU (1,000 real chunks), with identical vectors (cosine similarity 1.000000). Setting `EMBEDDING_DEVICE=cuda`; the CUDA build of PyTorch lives in a separate environment, so the lock file and CI stay CPU-only. The reranker stays on the CPU so reported query latencies match the target server.
+
+## P2.6 Full ablation (2026-12-11)
+
+**Test split**, stratified sample of 100, freeze `phase2-v1`, code `0bb5eb3`. Each configuration was run once.
+
+| Config | Hit@1 | Hit@5 | Recall@10 | MRR | nDCG@10 | MLflow run |
+| --- | --- | --- | --- | --- | --- | --- |
+| A0 line windows, keyword | 0.380 | 0.570 | 0.650 | 0.477 | 0.514 | `c3f4ad35` |
+| A1 function chunks, keyword | 0.370 | 0.540 | 0.600 | 0.444 | 0.478 | `670fd33c` |
+| A2 function chunks, embedding | 0.280 | 0.610 | 0.770 | 0.425 | 0.504 | `e00c11ce` |
+| A3 hybrid | 0.360 | 0.630 | 0.760 | 0.490 | 0.551 | `212b2af2` |
+| A4 hybrid + reranker | 0.270 | 0.620 | 0.770 | 0.420 | 0.501 | `71798187` |
+| A5 full pipeline | 0.310 | 0.680 | 0.810 | 0.468 | 0.548 | `3d793cc2` |
+
+- **G2 met:** A5 beats the best keyword baseline (A0) by 16 points of Recall@10 (95% interval 8 to 23, paired).
+- **G1 not met:** Recall@10 is 0.81 against a target of 0.85. The interval (0.73 to 0.89) includes the target.
+- **Keyword search ranks first better than the full pipeline** (Hit@1 0.38 against 0.31): the models find more files but order the top of the list worse. The reranker alone (A3 to A4) lowered Hit@1 by 9 points.
+- **Confidence does not hold up:** the top file is right for 38% of high-confidence issues, against 70% on calibration data and the target in NFR-QLT-05.
+- **Failure pattern:** in many misses a documentation or changelog file ranks first. Excluding or down-weighting docs is the first thing to try, on the development split, under a new freeze.
+
+**Sensitivity studies** (development split, 23 issues, A5, one setting changed at a time):
+
+| Setting | Value | Hit@1 | Hit@5 | Recall@10 | MRR | Rerank p50 | MLflow run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| default (50 candidates, depth 30, 400 tokens) | | 0.478 | 0.826 | 0.913 | 0.610 | 2.1 s | `d9336a22` |
+| candidates per search | 30 | 0.478 | 0.826 | 0.913 | 0.610 | 2.1 s | `c5d3bbb3` |
+| candidates per search | 100 | 0.478 | 0.826 | 0.913 | 0.611 | 2.0 s | `c9854fc3` |
+| rerank depth | 10 | 0.478 | 0.913 | 0.913 | 0.659 | 0.7 s | `813ea2a7` |
+| rerank depth | 50 | 0.478 | 0.826 | 0.913 | 0.602 | 3.4 s | `d354d108` |
+| chunk tokens | 200 | 0.435 | 0.826 | 0.913 | 0.591 | 2.4 s | `16e76f22` |
+| chunk tokens | 800 | 0.478 | 0.783 | 0.870 | 0.592 | 2.5 s | `f3e7e897` |
+
+- Candidate count makes no difference, and 400-token chunks are as good as or better than 200 and 800.
+- Rerank depth 10 is better than 30 on Hit@5 (2 issues of 23) and three times faster. It was **not** adopted: the test split has already been run for this freeze, so changing it means a new freeze and a new test run.
