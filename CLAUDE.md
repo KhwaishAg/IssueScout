@@ -12,8 +12,8 @@ This is my (Khwaish's) portfolio project for AI/ML and SDE roles. I will be aske
 
 ## Current status
 
-- Phase: 2 (Quality). Gate 1 met (docs/gate-1.md)
-- Next package: P2.9 Gate review
+- Phase: 2 (Quality). Gate 1 met (docs/gate-1.md). Gate 2 awaiting review (docs/gate-2.md)
+- Next package: none until Gate 2 is reviewed; then P3.1 State store
 - Update these two lines whenever a package closes.
 
 ## How we work
