@@ -12,4 +12,5 @@ configure_logging(settings.log_level)
 app = make_celery(settings)
 queue = CeleryQueue(app, settings)
 services = build_services(settings, queue.publish)
+services.store.ensure_schema()  # unique indexes are what make retries safe
 register(app, JobRunner(settings, services.store, queue, handlers(services)))

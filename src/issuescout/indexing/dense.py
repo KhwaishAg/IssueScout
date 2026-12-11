@@ -8,6 +8,7 @@ across commits. A different model or revision gets different keys, so results ne
 
 import hashlib
 import sqlite3
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
@@ -102,7 +103,10 @@ class EmbeddingCache:
 
     def __init__(self, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(directory / "embeddings.sqlite")
+        # A worker may run jobs on another thread than the one that built the cache, so
+        # the connection is shared and every use of it takes the lock.
+        self._db = sqlite3.connect(directory / "embeddings.sqlite", check_same_thread=False)
+        self._lock = threading.Lock()
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, vec BLOB)")
         self.hits = 0
@@ -113,23 +117,25 @@ class EmbeddingCache:
         for start in range(0, len(keys), 500):  # stay under SQLite's variable limit
             batch = keys[start : start + 500]
             marks = ",".join("?" * len(batch))
-            rows = self._db.execute(
-                f"SELECT key, vec FROM vectors WHERE key IN ({marks})",
-                batch,
-            )
+            with self._lock:
+                rows = self._db.execute(
+                    f"SELECT key, vec FROM vectors WHERE key IN ({marks})",
+                    batch,
+                ).fetchall()
             for key, blob in rows:
                 found[key] = np.frombuffer(blob, dtype=np.float32)
         return found
 
     def put_many(self, items: dict[str, Vector]) -> None:
-        with self._db:
+        with self._lock, self._db:
             self._db.executemany(
                 "INSERT OR REPLACE INTO vectors (key, vec) VALUES (?, ?)",
                 [(k, v.astype(np.float32).tobytes()) for k, v in items.items()],
             )
 
     def __len__(self) -> int:
-        row = self._db.execute("SELECT COUNT(*) FROM vectors").fetchone()
+        with self._lock:
+            row = self._db.execute("SELECT COUNT(*) FROM vectors").fetchone()
         return int(row[0])
 
     def close(self) -> None:
