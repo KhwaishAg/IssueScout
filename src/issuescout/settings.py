@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     github_app_id: int | None = None
     github_app_private_key: SecretStr | None = None
     github_webhook_secret: SecretStr | None = None
+    github_api_url: str = "https://api.github.com"
+    github_rate_limit_floor: int = Field(100, ge=0, description="Pause below this many calls left")
+    github_timeout_seconds: float = Field(20.0, gt=0)
 
     # SWE-bench: bare mirrors of the benchmark repositories live under state_dir/swebench.
     # Local state: clones of remote repositories for the CLI.
