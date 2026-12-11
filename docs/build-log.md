@@ -543,3 +543,15 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - **History is fetched by a separate job after indexing**, so a failure there does not stop the code index from being usable.
 
 **Done-when evidence.** Tested against the fake GitHub in `tests/integration/test_live_history.py`. **Not yet checked on the real sandbox**, which has no closed issues with merged pull requests.
+
+## P3.8 Response flow (2026-12-11)
+
+**Built.** `workers/respond.py` (the gates, abstention, daily cap, `/issuescout locate`, dry run, one record per decision) and `workers/config.py` (per-repository settings). The comment renderer is a placeholder until P3.10.
+
+**Decisions (interview material).**
+- **Posting once is protected three ways:** a lock per issue, a unique record per issue, and a hidden marker in the comment. The marker covers the gap the database cannot: the worker dies after GitHub accepts the comment but before the ID is saved.
+- **Silence is recorded too**, with its reason, so "why did the bot not reply?" has an answer and the abstention rate can be measured.
+- **A direct request skips the automatic gates** (short body, excluded label, auto-comment off) but not "paused", and is limited to 3 runs per issue.
+- **An edited issue gets one more try**, and only if the bot stayed silent the first time.
+
+**Done-when evidence.** TC-12, TC-16 and TC-23 pass in `tests/integration/test_response_flow.py` (14 tests), against real Qdrant and MongoDB and the fake GitHub.

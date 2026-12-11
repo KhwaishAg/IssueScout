@@ -81,6 +81,10 @@ class Settings(BaseSettings):
 
     # Limits (Appendix B)
     max_comments_per_repo_per_day: int = Field(60, gt=0)
+    max_locate_per_issue: int = Field(3, gt=0, description="/issuescout locate runs per issue")
+    min_issue_body_chars: int = Field(30, ge=0, description="Shorter issues get no reply")
+    max_similar_issues: int = Field(3, ge=0, description="Past issues listed in a comment")
+    index_wait_seconds: float = Field(3600.0, ge=0, description="Wait this long for an index")
     max_answers_per_issue: int = Field(5, gt=0)
     max_file_bytes: int = Field(500_000, gt=0, description="Largest file indexed")
     max_repo_files: int = Field(20_000, gt=0, description="Largest repository accepted")

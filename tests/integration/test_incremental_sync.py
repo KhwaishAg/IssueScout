@@ -94,6 +94,7 @@ def test_tc09_a_force_push_schedules_a_full_index(installed: World) -> None:
     git(origin, "add", "-A")
     git(origin, "commit", "-q", "--amend", "-m", "history rewritten")
 
+    installed.scheduled.clear()  # installing queued the history job
     sync(installed)
 
     assert [j.type for j in installed.scheduled] == [JobType.INDEX_FULL]
