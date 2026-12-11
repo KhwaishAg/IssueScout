@@ -8,7 +8,7 @@ a gap in which two workers could both pass the check.
 
 from collections.abc import Mapping
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -28,6 +28,7 @@ RESPONSES = "responses"
 FEEDBACK = "feedback"
 EVAL_INSTANCES = "eval_instances"
 EVAL_RUNS = "eval_runs"
+LOCKS = "locks"
 
 COLLECTIONS = (
     INSTALLATIONS,
@@ -38,6 +39,7 @@ COLLECTIONS = (
     FEEDBACK,
     EVAL_INSTANCES,
     EVAL_RUNS,
+    LOCKS,
 )
 
 DAY = 24 * 60 * 60
@@ -97,6 +99,24 @@ class StateStore:
         )
         self.db[FEEDBACK].create_index("response_id")
         self.db[EVAL_RUNS].create_index([("dataset", ASCENDING), ("config_hash", ASCENDING)])
+
+    # --- Locks: one index job per repository at a time (FR-SYN-07) ---
+
+    def acquire_lock(self, name: str, owner: str, ttl_seconds: float) -> bool:
+        """Take a lock unless someone else holds it. An expired lock can be taken over."""
+        now = _now()
+        try:
+            self.db[LOCKS].update_one(
+                {"_id": name, "$or": [{"owner": owner}, {"expires_at": {"$lte": now}}]},
+                {"$set": {"owner": owner, "expires_at": now + timedelta(seconds=ttl_seconds)}},
+                upsert=True,
+            )
+        except DuplicateKeyError:  # the lock exists and is held by another owner
+            return False
+        return True
+
+    def release_lock(self, name: str, owner: str) -> None:
+        self.db[LOCKS].delete_one({"_id": name, "owner": owner})
 
     # --- Webhook deliveries (FR-APP-04) ---
 
