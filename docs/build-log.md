@@ -601,3 +601,7 @@ Neither local model is usable within the 20-second limit on this machine. **Not 
 The real gateway and worker started, signed in to GitHub with the app key, accepted signed webhooks and cloned from github.com. The sandbox repository has no commits, which crashed the index job on every retry and left the repository stuck. Now it is marked failed with the reason, and the first push indexes it (`test_an_empty_repository_is_indexed_once_code_is_pushed`). The webhooks were built locally; delivery from GitHub itself is still untested.
 
 With sample code added to the sandbox: 9 files and 30 chunks indexed from github.com; the ten scripted issues in dry run gave 7 of 10, the same as the local rehearsal; 29 of 29 permalinks resolved to existing lines.
+
+## Webhooks from the real GitHub (2026-12-11, dry run)
+
+A Cloudflare quick tunnel (`cloudflared`, no account) forwards GitHub's webhooks to the local gateway; chosen over smee.io, which needs Node. The signature check passes with the real webhook secret and unsigned requests get 401. A real delivery resent twice by GitHub was processed once. Retrieval quality gate passed on GitHub ([run 48806449050](https://github.com/KhwaishAg/IssueScout/actions/runs/48806449050), 72 minutes).
