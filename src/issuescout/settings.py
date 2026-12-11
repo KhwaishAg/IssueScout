@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     embedding_query_prefix: str = ""
     embedding_max_seq_length: int = Field(512, gt=0, description="Token cap per chunk")
     dense_batch_size: int = Field(32, gt=0, description="Chunks per encoder batch")
+    # "cuda" speeds up bulk indexing on an NVIDIA GPU. The reranker stays on the CPU, so
+    # measured latencies match the CPU server the service targets.
+    embedding_device: Literal["cpu", "cuda"] = "cpu"
     embedding_cache_dir: Path = Path(".embedding_cache")
     # Cross-encoder reranker (SRS 5.2, 5.3; decision record 0006).
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"

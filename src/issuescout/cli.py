@@ -19,6 +19,8 @@ from issuescout.evaluation.prepare import (
     write_instances_json,
 )
 from issuescout.evaluation.runner import RunResult, run_config
+from issuescout.evaluation.sampling import stratified_sample
+from issuescout.evaluation.swebench import load_instances
 from issuescout.evaluation.tracking import (
     EvalGuardError,
     check_test_split_allowed,
@@ -309,7 +311,11 @@ def eval_command(
     split: Annotated[str, typer.Option(help="'dev' (tune here) or 'test' (once per freeze).")] = (
         "dev"
     ),
-    config: Annotated[str, typer.Option(help="A0 to A3, or all.")] = "all",
+    config: Annotated[str, typer.Option(help="A0 to A5, a variant such as A4Q, or all.")] = "all",
+    sample: Annotated[
+        int | None,
+        typer.Option(help="Run a stratified sample of this many instances (fixed seed)."),
+    ] = None,
     freeze_id: Annotated[
         str | None, typer.Option(help="Name of the frozen configuration; required for 'test'.")
     ] = None,
@@ -336,7 +342,10 @@ def eval_command(
         raise typer.Exit(code=2) from exc
 
     try:
-        prepared = prepare_split(split_name, settings)
+        instances = None
+        if sample is not None:
+            instances = stratified_sample(load_instances(split_name), sample)
+        prepared = prepare_split(split_name, settings, instances)
         for name in chosen:
             cfg = CONFIGS[name]
             encoder = make_encoder(settings) if cfg.needs_dense else None
@@ -360,6 +369,7 @@ def eval_command(
                 reranker=reranker,
                 history_for=history_for,
             )
+            result.sample_size = sample
             run_id = None
             if not no_log:
                 run_id = log_run(

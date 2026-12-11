@@ -16,7 +16,9 @@ import mlflow
 from git import InvalidGitRepositoryError, Repo
 from mlflow.entities import Run
 
+from issuescout.evaluation.bootstrap import intervals
 from issuescout.evaluation.runner import RunResult
+from issuescout.evaluation.sampling import SEED
 from issuescout.settings import Settings
 
 EXPERIMENT = "issuescout-retrieval"
@@ -60,12 +62,16 @@ def run_params(
         "sparse_k1": settings.sparse_k1,
         "sparse_b": settings.sparse_b,
         "sparse_avgdl": settings.sparse_avgdl,
-        "query": "raw problem statement (no query builder)",
+        "query": "query builder" if cfg.query_builder else "raw problem statement",
     }
+    if result.sample_size is not None:
+        params["sample_size"] = result.sample_size
+        params["sample_seed"] = SEED
     if cfg.needs_dense:
         params["embedding_model"] = model_id or settings.embedding_model
         params["embedding_max_seq_length"] = settings.embedding_max_seq_length
         params["embedding_query_prefix"] = settings.embedding_query_prefix
+        params["embedding_device"] = settings.embedding_device
     if cfg.mode in ("hybrid", "hybrid_rerank"):
         params["fused_top_k"] = settings.fused_top_k
     params["query_builder"] = cfg.query_builder
@@ -189,6 +195,10 @@ def log_run(
         mlflow.log_params(params)
         # MLflow metric names cannot contain "@": recall@10 is logged as recall_at_10.
         mlflow.log_metrics({_metric_name(k): float(v) for k, v in result.metrics.items()})
+        for k, (low, high) in intervals(result.instances).items():
+            mlflow.log_metrics(
+                {f"{_metric_name(k)}_ci_low": low, f"{_metric_name(k)}_ci_high": high}
+            )
         mlflow.log_metrics({f"latency_{k}_ms": v for k, v in result.latency_ms.items()})
         mlflow.log_metrics({f"index_{k}": v for k, v in result.indexing.items()})
         records = [instance_record(i) for i in result.instances]
