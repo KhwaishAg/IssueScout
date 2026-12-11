@@ -555,3 +555,15 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - **An edited issue gets one more try**, and only if the bot stayed silent the first time.
 
 **Done-when evidence.** TC-12, TC-16 and TC-23 pass in `tests/integration/test_response_flow.py` (14 tests), against real Qdrant and MongoDB and the fake GitHub.
+
+## P3.10 Comment renderer (2026-12-11)
+
+**Built.** `rendering/comment.py`: a pure function from data to Markdown.
+
+**Decisions (interview material).**
+- **Permalinks use the indexed commit SHA**, not the branch, so they still point at the right lines after later pushes.
+- **Every link is built by the renderer.** Old issue titles are untrusted too, so they are stripped of links, HTML and mentions.
+- **One link per function, none on the file name.** Linking both made five files overflow the 4,000-character limit by themselves.
+- **Snapshot tests are plain files** in `tests/unit/snapshots/`; a snapshot library would be one more dependency for a string comparison.
+
+**Done-when evidence.** TC-16 (`tests/integration/test_response_flow.py`) and TC-19 plus two snapshots (`tests/unit/test_comment.py`) pass.
