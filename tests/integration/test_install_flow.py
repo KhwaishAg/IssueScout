@@ -5,9 +5,10 @@ import pytest
 from issuescout.storage.mongo import RepoStatus
 from issuescout.storage.qdrant import count_points, search_code
 from issuescout.workers.jobs import JobType
-from issuescout.workers.repositories import data_delete, index_full, mirror_path
+from issuescout.workers.repositories import data_delete, index_full, index_sync, mirror_path
 from tests.fakes import FakeEncoder
 from tests.integration.app_fixtures import World, world
+from tests.integration.git_helpers import git
 
 __all__ = ["world"]
 pytestmark = pytest.mark.integration
@@ -138,3 +139,22 @@ def test_removing_one_repository_keeps_the_installation(world: World) -> None:
     assert points(world, REPO) == 0
     assert world.services.store.repository(REPO) is None
     assert world.services.store.installation(7) is not None
+
+
+def test_an_empty_repository_is_indexed_once_code_is_pushed(world: World) -> None:
+    origin = world.origin("owner/name")
+    origin.mkdir(parents=True)
+    git(origin, "init", "-q", "-b", "main")
+    reindex(world, REPO, "owner/name")  # does not raise: retrying could not help
+    record = world.services.store.repository(REPO)
+    assert record is not None
+    assert record["status"] == RepoStatus.FAILED
+    assert "no commits" in record["last_error"]
+
+    world.push("owner/name", FILES)
+    index_sync(world.services, world.job(JobType.INDEX_SYNC, REPO, repo="owner/name"))
+    (full,) = world.scheduled
+    index_full(world.services, full)
+    record = world.services.store.repository(REPO)
+    assert record is not None
+    assert record["status"] == RepoStatus.READY

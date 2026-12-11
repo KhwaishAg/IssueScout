@@ -27,6 +27,10 @@ class GitError(Exception):
     pass
 
 
+class BranchMissing(GitError):
+    """The repository has no such branch, which is what a repository with no commits gives."""
+
+
 def token_env(token: str, base_url: str) -> dict[str, str]:
     """Environment that makes git send ``token`` to ``base_url`` and nowhere else."""
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
@@ -83,19 +87,24 @@ class RepoMirror:
         path = path.resolve()
         if not (path / "HEAD").is_file():
             path.parent.mkdir(parents=True, exist_ok=True)
-            _git(
-                path.parent,
-                "clone",
-                "--bare",
-                "--quiet",
-                "--single-branch",
-                "--branch",
-                branch,
-                "--filter=blob:limit=1m",
-                url,
-                str(path),
-                env=env,
-            )
+            try:
+                _git(
+                    path.parent,
+                    "clone",
+                    "--bare",
+                    "--quiet",
+                    "--single-branch",
+                    "--branch",
+                    branch,
+                    "--filter=blob:limit=1m",
+                    url,
+                    str(path),
+                    env=env,
+                )
+            except GitError as exc:
+                if f"Remote branch {branch} not found" in str(exc):
+                    raise BranchMissing(f"branch {branch!r} has no commits") from exc
+                raise
         mirror = cls(path, env)
         refspec = f"+refs/heads/{branch}:refs/heads/{branch}"
         _git(path, "fetch", "--quiet", "--prune", "origin", refspec, env=env)

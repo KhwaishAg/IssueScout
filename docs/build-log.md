@@ -595,3 +595,7 @@ Neither local model is usable within the 20-second limit on this machine. **Not 
 **Bug it found.** The embedding cache's SQLite connection could only be used by the thread that created it, so every index job failed on a worker thread. Fixed with a shared connection and a lock. No unit test had crossed a thread.
 
 **Local rehearsal** (`python -m scripts.rehearse_sandbox`: sample project in `eval/sandbox/`, real embedding model and reranker, dry run): 7 of 10 as expected. All 3 vague issues got silence. All 7 clear issues had the right file ranked first, but 3 of them scored below the confidence threshold, so nothing would be posted. The threshold was calibrated on large SWE-bench repositories; it was **not** changed to fit this sample.
+
+## First run against real GitHub (2026-12-11, dry run)
+
+The real gateway and worker started, signed in to GitHub with the app key, accepted signed webhooks and cloned from github.com. The sandbox repository has no commits, which crashed the index job on every retry and left the repository stuck. Now it is marked failed with the reason, and the first push indexes it (`test_an_empty_repository_is_indexed_once_code_is_pushed`). The webhooks were built locally; delivery from GitHub itself is still untested.

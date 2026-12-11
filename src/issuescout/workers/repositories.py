@@ -3,13 +3,13 @@
 import os
 import shutil
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 import structlog
 
-from issuescout.indexing.mirror import RepoMirror, token_env
+from issuescout.indexing.mirror import BranchMissing, RepoMirror, token_env
 from issuescout.indexing.pipeline import termstats_store
 from issuescout.indexing.repository import (
     IndexTarget,
@@ -92,8 +92,8 @@ def index_full(services: Services, job: Job) -> None:
         commit = mirror.head(branch)
         target = index_target(services, job.installation_id, repo_id, version)
         stats = build_index(mirror, commit, target, _excluded(record))
-    except RepositoryTooLarge as exc:
-        log.warning("repository_too_large", repo_id=repo_id, reason=str(exc))
+    except (RepositoryTooLarge, BranchMissing) as exc:
+        log.warning("repository_not_indexable", repo_id=repo_id, reason=str(exc))
         store.set_repository_status(repo_id, RepoStatus.FAILED, str(exc))
         return  # retrying cannot help
     except Exception as exc:
@@ -127,6 +127,8 @@ def index_sync(services: Services, job: Job) -> None:
     if version is None:
         if record["status"] == RepoStatus.INDEXING:
             raise Postpone(services.settings.lock_wait_seconds, "the first index is running")
+        # Never indexed, for example because it was empty at install: try now.
+        _schedule_full_index(services, job, record)
         return
     branch = record["default_branch"]
     mirror = open_mirror(
@@ -138,15 +140,7 @@ def index_sync(services: Services, job: Job) -> None:
     if not (mirror.has_commit(indexed) and mirror.is_ancestor(indexed, head)):
         # A force push removed the commit we indexed, so a diff would be wrong (FR-SYN-06).
         log.warning("history_rewritten", repo_id=job.repo_id)
-        services.schedule(
-            new_job(
-                JobType.INDEX_FULL,
-                record["installation_id"],
-                job.repo_id,
-                {"repo": record["full_name"]},
-                job.correlation_id,
-            )
-        )
+        _schedule_full_index(services, job, record)
         return
     target = index_target(services, record["installation_id"], job.repo_id, version)
     sync_index(mirror, indexed, head, target, _excluded(record))
@@ -158,6 +152,18 @@ def index_sync(services: Services, job: Job) -> None:
     )
     services.store.activate_index(
         job.repo_id, version, head, {**record["counts"], "chunks": chunks}
+    )
+
+
+def _schedule_full_index(services: Services, job: Job, record: Mapping[str, Any]) -> None:
+    services.schedule(
+        new_job(
+            JobType.INDEX_FULL,
+            record["installation_id"],
+            job.repo_id,
+            {"repo": record["full_name"]},
+            job.correlation_id,
+        )
     )
 
 
