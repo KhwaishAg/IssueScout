@@ -1,4 +1,5 @@
 __pycache__/
+.gate/
 *.py[cod]
 .venv/
 .mypy_cache/
