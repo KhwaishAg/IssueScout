@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from issuescout.workers.history import history_add
 from issuescout.workers.jobs import JobType
 from issuescout.workers.repositories import data_delete, index_full, index_sync
 from issuescout.workers.runner import Handler
@@ -13,4 +14,5 @@ def handlers(services: Services) -> dict[JobType, Handler]:
         JobType.INDEX_FULL: partial(index_full, services),
         JobType.INDEX_SYNC: partial(index_sync, services),
         JobType.DATA_DELETE: partial(data_delete, services),
+        JobType.HISTORY_ADD: partial(history_add, services),
     }

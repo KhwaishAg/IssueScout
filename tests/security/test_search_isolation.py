@@ -52,12 +52,16 @@ def test_only_the_storage_package_imports_qdrant_client() -> None:
     assert offenders == []
 
 
-def test_search_code_has_no_default_for_the_filter_arguments() -> None:
+def test_the_searches_have_no_default_for_the_filter_arguments() -> None:
     import inspect
 
-    from issuescout.storage.qdrant import search_code
+    from issuescout.storage.qdrant import search_code, search_issues
 
-    params = inspect.signature(search_code).parameters
-    for name in ("repo_id", "index_version"):
-        assert params[name].default is inspect.Parameter.empty, name
-        assert params[name].kind is inspect.Parameter.KEYWORD_ONLY, name
+    for function, required in (
+        (search_code, ("repo_id", "index_version")),
+        (search_issues, ("repo_id",)),
+    ):
+        params = inspect.signature(function).parameters
+        for name in required:
+            assert params[name].default is inspect.Parameter.empty, name
+            assert params[name].kind is inspect.Parameter.KEYWORD_ONLY, name

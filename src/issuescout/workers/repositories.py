@@ -18,7 +18,13 @@ from issuescout.indexing.repository import (
     sync_index,
 )
 from issuescout.storage.mongo import RepoStatus
-from issuescout.storage.qdrant import count_points, delete_other_versions, delete_repository
+from issuescout.storage.qdrant import (
+    count_points,
+    delete_issues,
+    delete_other_versions,
+    delete_repository,
+    issues_collection,
+)
 from issuescout.workers.jobs import Job, JobType, new_job
 from issuescout.workers.runner import Postpone
 from issuescout.workers.services import Services
@@ -95,6 +101,17 @@ def index_full(services: Services, job: Job) -> None:
             store.set_repository_status(repo_id, RepoStatus.FAILED, type(exc).__name__)
         raise
     store.activate_index(repo_id, version, commit, {"files": stats.files, "chunks": stats.chunks})
+    if active is None:
+        # Past issues are fetched separately: if that fails, the code index still works.
+        services.schedule(
+            new_job(
+                JobType.HISTORY_ADD,
+                job.installation_id,
+                repo_id,
+                {"repo": full_name, "all": True},
+                job.correlation_id,
+            )
+        )
 
 
 def index_sync(services: Services, job: Job) -> None:
@@ -149,10 +166,11 @@ def _excluded(record: dict[str, Any]) -> list[str]:
 
 
 def remove_repository(services: Services, repo_id: int) -> None:
-    """Delete a repository's vectors, term statistics, git mirror and records."""
+    """Delete a repository's vectors, past issues, term statistics, mirror and records."""
     collection = services.settings.qdrant_collection
     if services.qdrant.collection_exists(collection):
         delete_repository(services.qdrant, repo_id=repo_id, collection=collection)
+    delete_issues(services.qdrant, repo_id=repo_id, collection=issues_collection(collection))
     for stats in termstats_store(services.settings).root.glob(f"{collection}*/{repo_id}.json"):
         stats.unlink()
     _delete_tree(mirror_path(services, repo_id))

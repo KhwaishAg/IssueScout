@@ -2,10 +2,10 @@
 
 Two rules are enforced here and nowhere else:
 
-* **One search function.** Every vector query goes through :func:`search_code`, which
-  requires a repository ID and an index version and always adds them as filters. There is
-  no code path that searches without them, so one repository's code cannot appear in
-  another's results. ``tests/security`` fails if any other module queries Qdrant directly.
+* **One door per collection.** Code is searched only by :func:`search_code`, and past
+  issues only by :func:`search_issues`. Both require a repository ID and always filter by
+  it, so one repository's content cannot appear in another's results. ``tests/security``
+  fails if any other module queries Qdrant directly.
 * **Deterministic point IDs.** Indexing the same commit twice upserts the same points
   instead of adding new ones.
 """
@@ -510,3 +510,131 @@ def delete_repository(
         ),
         wait=True,
     )
+
+
+# --- Closed issues (SRS 6.2) ---
+
+
+def issues_collection(code_collection: str) -> str:
+    return f"{code_collection}_issues"
+
+
+@dataclass(frozen=True)
+class IssueRecord:
+    repo_id: int
+    installation_id: int
+    number: int
+    title: str
+    body_excerpt: str
+    labels: tuple[str, ...]
+    closed_at: str
+    fix_pr_number: int | None
+    fixed_files: tuple[str, ...]
+    base_sha: str | None
+
+
+@dataclass(frozen=True)
+class IssueHit:
+    score: float  # cosine similarity
+    number: int
+    title: str
+    fix_pr_number: int | None
+    fixed_files: tuple[str, ...]
+    body_excerpt: str
+
+
+def _repository_filter(repo_id: int) -> models.FieldCondition:
+    return models.FieldCondition(key="repo_id", match=models.MatchValue(value=repo_id))
+
+
+def upsert_issue(
+    client: QdrantClient, record: IssueRecord, dense: Sequence[float], collection: str
+) -> None:
+    """One point per issue: ingesting it again replaces it."""
+    if not client.collection_exists(collection):
+        client.create_collection(
+            collection,
+            vectors_config={
+                DENSE: models.VectorParams(size=len(dense), distance=models.Distance.COSINE)
+            },
+        )
+        for field in ("repo_id", "installation_id", "issue_number"):
+            client.create_payload_index(collection, field, models.PayloadSchemaType.INTEGER)
+    key = f"{record.repo_id}|issue|{record.number}"
+    payload = {
+        "repo_id": record.repo_id,
+        "installation_id": record.installation_id,
+        "issue_number": record.number,
+        "title": record.title,
+        "body_excerpt": record.body_excerpt,
+        "labels": list(record.labels),
+        "closed_at": record.closed_at,
+        "fix_pr_number": record.fix_pr_number,
+        "fixed_files": list(record.fixed_files),
+        "base_sha": record.base_sha,
+    }
+    point = models.PointStruct(
+        id=str(uuid.uuid5(_ID_NAMESPACE, key)),
+        vector={DENSE: [float(x) for x in dense]},
+        payload=payload,
+    )
+    client.upsert(collection, [point], wait=True)
+
+
+def search_issues(
+    client: QdrantClient,
+    *,
+    repo_id: int,
+    dense: Sequence[float],
+    limit: int,
+    exclude_number: int,
+    collection: str,
+) -> list[IssueHit]:
+    """Closed issues of one repository that were fixed, most similar first (NFR-SEC-06).
+
+    ``repo_id`` has no default and is always part of the filter, as in ``search_code``.
+    """
+    if not client.collection_exists(collection):
+        return []
+    scope = models.Filter(
+        must=[_repository_filter(repo_id)],
+        must_not=[
+            models.FieldCondition(
+                key="issue_number", match=models.MatchValue(value=exclude_number)
+            ),
+            models.IsEmptyCondition(is_empty=models.PayloadField(key="fixed_files")),
+        ],
+    )
+    response = client.query_points(
+        collection,
+        query=[float(x) for x in dense],
+        using=DENSE,
+        query_filter=scope,
+        limit=limit,
+        with_payload=True,
+    )
+    hits = []
+    for point in response.points:
+        data = point.payload or {}
+        hits.append(
+            IssueHit(
+                score=point.score,
+                number=int(data["issue_number"]),
+                title=str(data["title"]),
+                fix_pr_number=data.get("fix_pr_number"),
+                fixed_files=tuple(data.get("fixed_files", [])),
+                body_excerpt=str(data.get("body_excerpt", "")),
+            )
+        )
+    return hits
+
+
+def delete_issues(client: QdrantClient, *, repo_id: int, collection: str) -> None:
+    if client.collection_exists(collection):
+        client.delete(
+            collection,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(must=[_repository_filter(repo_id)])
+            ),
+            wait=True,
+        )
