@@ -28,7 +28,9 @@ Neither was tuned after seeing the test result. SRS section 10 says the confiden
 - The sample is 100 of the 300 test instances.
 - Rerank depth 10 beat the default 30 on development data (Hit@5 0.913 against 0.826, three times faster). Not adopted.
 
-## Decision for the owner
+## Decision
+
+**2026-12-11: the owner accepted the results and started Phase 3** (option 1). The options were:
 
 1. **Accept the results and start Phase 3** (recommended). The misses are published with their causes.
 2. **One improvement round first:** down-weight documentation files, try rerank depth 10 and refit confidence on development data, then freeze as `phase2-v2` and run the test sample once more (about a day, mostly machine time). Because the idea about documentation came from looking at test misses, the second test number would be a little optimistic and the report should say so.

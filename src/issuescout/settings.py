@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     max_repo_files: int = Field(20_000, gt=0, description="Largest repository accepted")
     history_max_issues: int = Field(5_000, gt=0, description="Closed issues ingested per repo")
 
+    # How long records are kept (SRS 6.5).
+    delivery_ttl_days: int = Field(7, gt=0, description="Webhook dedupe records")
+    job_ttl_days: int = Field(30, gt=0, description="Finished job records")
+
     # Safety switch (FR-OPS-07): process events fully, post nothing.
     dry_run: bool = False
 

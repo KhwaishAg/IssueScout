@@ -454,3 +454,17 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 **Done.** Configuration frozen as tag `phase2-v1` (`0bb5eb3`), headline table in the README, resume bullets in `docs/resume-bullets.md`, checklist in `docs/gate-2.md`. G2 is met; G1 (0.81 against 0.85) and confidence precision (38% against 70%) are not.
 
 **Done-when evidence.** `docs/resume-bullets.md` maps every measured number to its place in `eval/report.md`.
+
+## P3.1 State store (2026-12-11)
+
+**Built.** `storage/mongo.py`: `StateStore`, the only code that talks to MongoDB, with the eight collections of SRS 6.3 and the indexes of 6.4. New settings `delivery_ttl_days` (7) and `job_ttl_days` (30). CI now runs a MongoDB service.
+
+**Decisions (interview material).**
+- **The database blocks duplicates, not the code.** The delivery GUID is the primary key and responses have a unique index, so two workers racing on the same webhook cannot both win. "Check, then insert" has a gap between the two steps.
+- **Claim before replying.** A worker reserves (repository, issue, kind) before generating a comment, which is what makes "one comment per issue" hold under retries.
+- **TTL only on `finished_at` for jobs**, so MongoDB never deletes a job that is still queued or running.
+- **Added `pymongo`**, the official driver for MongoDB, which is in the fixed stack.
+
+**Not built yet.** Reducing 180-day-old responses and feedback to counts (SRS 6.5) is a scheduled job, left for when the scheduler exists.
+
+**Done-when evidence.** `test_the_same_delivery_id_cannot_be_inserted_twice` and the other state store tests pass against a real MongoDB.

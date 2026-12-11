@@ -20,6 +20,10 @@ jobs:
         image: qdrant/qdrant:v1.15.5
         ports:
           - 6333:6333
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
