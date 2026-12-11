@@ -1,0 +1,78 @@
+name: Retrieval quality gate
+
+# SRS 10.8: fails (exit code 3) if Recall@10 on the dev issues drops more than 2 points
+# below eval/baseline.json. The indexes are cached, so a normal run only searches.
+
+on:
+  pull_request:
+    paths: &retrieval
+      - "src/issuescout/**"
+      - "eval/baseline.json"
+      - "uv.lock"
+      - ".github/workflows/gate.yml"
+  push:
+    branches: [main]
+    paths: *retrieval
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    # The first run after an indexing change builds the indexes, which is slow.
+    timeout-minutes: 120
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.15.5
+        ports:
+          - 6333:6333
+    env:
+      STATE_DIR: .gate-state
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.1"
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Cache the models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('src/issuescout/settings.py') }}
+          restore-keys: hf-
+      - name: Compute the index key
+        id: key
+        run: echo "key=$(uv run issuescout gate --key)" >> "$GITHUB_OUTPUT"
+      - name: Restore the gate indexes
+        id: bundle
+        uses: actions/cache/restore@v4
+        with:
+          path: .gate
+          key: gate-index-${{ steps.key.outputs.key }}
+      - name: Wait for Qdrant
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:6333/readyz && exit 0
+            sleep 2
+          done
+          echo "Qdrant did not become ready" && exit 1
+      - name: Build the gate indexes (only when indexing changed)
+        if: steps.bundle.outputs.cache-hit != 'true'
+        run: uv run issuescout gate --build
+      - name: Save the gate indexes
+        if: steps.bundle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .gate
+          key: gate-index-${{ steps.key.outputs.key }}
+      - name: Check retrieval quality
+        timeout-minutes: 15
+        run: uv run issuescout gate

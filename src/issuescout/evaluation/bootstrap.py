@@ -16,7 +16,7 @@ import numpy as np
 from issuescout.evaluation.metrics import hit_at_k, ndcg_at_k, recall_at_k, reciprocal_rank
 from issuescout.evaluation.runner import InstanceResult
 
-RESAMPLES = 10_000
+RESAMPLES = 1_000  # SRS 10.6
 SEED = 20261211
 
 

@@ -10,6 +10,13 @@ import typer
 from issuescout.doctor import all_reachable, run_checks
 from issuescout.evaluation.commit_sync import SyncStats
 from issuescout.evaluation.configs import CONFIGS
+from issuescout.evaluation.gate import (
+    MAX_DROP,
+    build_bundle,
+    index_key,
+    read_baseline,
+    run_gate,
+)
 from issuescout.evaluation.history_source import benchmark_history
 from issuescout.evaluation.prepare import (
     PreparedInstance,
@@ -404,6 +411,49 @@ def report(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(f"wrote {output} from {len(runs)} runs: {', '.join(sorted(runs))}")
+
+
+@app.command()
+def gate(
+    bundle: Annotated[Path, typer.Option(help="Where the prepared gate indexes live.")] = Path(
+        ".gate"
+    ),
+    build: Annotated[bool, typer.Option("--build", help="Build the indexes (slow).")] = False,
+    key: Annotated[bool, typer.Option("--key", help="Print the cache key and exit.")] = False,
+) -> None:
+    """Fail (exit code 3) if Recall@10 on the dev issues fell below the committed baseline."""
+    settings = get_settings()
+    if key:
+        typer.echo(index_key(settings))
+        return
+    try:
+        client = make_client(settings)
+        encoder = make_encoder(settings)
+        if build:
+            cache = EmbeddingCache(settings.state_dir / "embeddings")
+            build_bundle(bundle, settings, client=client, encoder=encoder, cache=cache)
+            typer.echo(f"built the gate bundle in {bundle}")
+            return
+        result = run_gate(
+            bundle,
+            settings,
+            client=client,
+            encoder=encoder,
+            reranker=make_reranker(settings),
+            baseline=read_baseline(),
+        )
+    except Exception as exc:
+        typer.echo(f"error: gate failed to run: {type(exc).__name__}: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Recall@10 {result.recall:.3f} on {result.n_instances} issues; "
+        f"baseline {result.baseline:.3f}, allowed drop {MAX_DROP:.2f}"
+    )
+    typer.echo(f"issues with a file outside the top 10: {', '.join(result.misses) or 'none'}")
+    if not result.passed:
+        typer.echo("FAILED: retrieval quality fell below the baseline", err=True)
+        raise typer.Exit(code=3)
+    typer.echo("passed")
 
 
 def _print_run(result: RunResult, run_id: str | None) -> None:

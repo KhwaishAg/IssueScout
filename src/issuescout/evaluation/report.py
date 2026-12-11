@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from issuescout.evaluation.bootstrap import paired_difference
-from issuescout.evaluation.metrics import hit_at_k, recall_at_k
+from issuescout.evaluation.bootstrap import interval, paired_difference
+from issuescout.evaluation.metrics import hit_at_k, ndcg_at_k, recall_at_k, reciprocal_rank
 from issuescout.settings import Settings
 
 ABLATION = ("A0", "A1", "A2", "A3", "A4", "A5")
@@ -89,13 +89,27 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     return "\n".join(lines + ["| " + " | ".join(row) + " |" for row in rows])
 
 
+def _values(run: StoredRun, metric: str) -> list[float]:
+    """The metric for each issue, from the stored rankings."""
+    pairs = [(i["top_files"], set(i["gold_files"])) for i in run.instances]
+    if metric == "hit_at_1":
+        return [hit_at_k(r, g, 1) for r, g in pairs]
+    if metric == "hit_at_5":
+        return [hit_at_k(r, g, 5) for r, g in pairs]
+    if metric == "recall_at_10":
+        return [recall_at_k(r, g, 10) for r, g in pairs]
+    if metric == "ndcg_at_10":
+        return [ndcg_at_k(r, g, 10) for r, g in pairs]
+    # MRR needs the rank even beyond the top 10, which is stored separately.
+    return [
+        1.0 / i["gold_file_rank"] if i["gold_file_rank"] else reciprocal_rank(r, g)
+        for i, (r, g) in zip(run.instances, pairs, strict=True)
+    ]
+
+
 def _with_interval(run: StoredRun, metric: str) -> str:
-    value = run.metrics[metric]
-    low = run.metrics.get(f"{metric}_ci_low")
-    high = run.metrics.get(f"{metric}_ci_high")
-    if low is None or high is None:
-        return f"{value:.3f}"
-    return f"{value:.3f} ({low:.2f}-{high:.2f})"
+    low, high = interval(_values(run, metric))
+    return f"{run.metrics[metric]:.3f} ({low:.2f}-{high:.2f})"
 
 
 def ablation_table(runs: Mapping[str, StoredRun]) -> str:
