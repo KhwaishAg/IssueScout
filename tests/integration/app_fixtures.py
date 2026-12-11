@@ -31,6 +31,7 @@ class World:
     github: FakeGitHub
     encoder: FakeEncoder
     root: Path  # origin repositories live at root/<owner>/<name>.git
+    scheduled: list[Job]  # follow-up jobs the handlers asked for
 
     def origin(self, full_name: str) -> Path:
         return self.root / f"{full_name}.git"
@@ -90,6 +91,7 @@ def world(
         store = StateStore(db, settings)
         store.ensure_schema()
         encoder = FakeEncoder()
+        scheduled: list[Job] = []
         services = Services(
             settings=settings,
             store=store,
@@ -98,10 +100,11 @@ def world(
             encoder=encoder,
             cache=EmbeddingCache(tmp_path / "cache"),
             reranker=FakeReranker(),
+            schedule=scheduled.append,
         )
         # Write one chunk at a time, so a test can interrupt an index halfway.
         monkeypatch.setattr(repository_module, "GROUP_SIZE", 1)
-        yield World(services, fake, encoder, root)
+        yield World(services, fake, encoder, root, scheduled)
         db.client.drop_database(db.name)
         db.client.close()
         for name in (settings.qdrant_collection, f"{settings.qdrant_collection}_issues"):

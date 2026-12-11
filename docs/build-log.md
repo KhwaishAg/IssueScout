@@ -519,3 +519,16 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 **Not built.** FR-IDX-19 asks for the old version to be deleted 24 hours after the switch; it is deleted at the start of the next rebuild, because there is no scheduler yet.
 
 **Done-when evidence.** `test_tc17_uninstalling_deletes_points_records_and_the_mirror` and `test_tc24_a_failed_reindex_leaves_the_previous_index_in_use` pass against real Qdrant and MongoDB.
+
+## P3.6 Incremental sync (2026-12-11)
+
+**Built.** `sync_index` in `indexing/repository.py` and the `index.sync` handler: diff the indexed commit against the new head, rewrite changed files, delete what disappeared, and schedule a full index after a force push.
+
+**Decisions (interview material).**
+- **Rewrite every chunk of a changed file, embed only the changed ones.** An untouched function may have moved to other lines, and permalinks need the new numbers; the embedding cache makes rewriting it free.
+- **Sync to the current head, not to the pushed commit**, and delay the job 60 seconds. A burst of pushes is handled once and the other jobs find nothing to do.
+- **A force push is detected with `git merge-base --is-ancestor`**; patching with a diff from a commit that is no longer in history would corrupt the index.
+
+**Not built.** The daily check that the index matches the branch head (FR-SYN-08) needs the scheduler.
+
+**Done-when evidence.** TC-07, TC-08 and TC-09 pass in `tests/integration/test_incremental_sync.py`.

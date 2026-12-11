@@ -1,5 +1,6 @@
 """What the job handlers work with, built once per worker process."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from issuescout.github.client import GitHubClient
@@ -8,6 +9,7 @@ from issuescout.retrieval.rerank import CrossEncoderReranker, Reranker
 from issuescout.settings import Settings
 from issuescout.storage.mongo import StateStore, make_database
 from issuescout.storage.qdrant import QdrantClient, make_client
+from issuescout.workers.jobs import Job
 
 
 @dataclass
@@ -19,9 +21,10 @@ class Services:
     encoder: DenseEncoder
     cache: EmbeddingCache
     reranker: Reranker
+    schedule: Callable[[Job], None]  # queue a follow-up job
 
 
-def build_services(settings: Settings) -> Services:
+def build_services(settings: Settings, schedule: Callable[[Job], None]) -> Services:
     store = StateStore(make_database(settings), settings)
     store.ensure_schema()
     return Services(
@@ -33,4 +36,5 @@ def build_services(settings: Settings) -> Services:
         encoder=SentenceTransformerEncoder.from_settings(settings),
         cache=EmbeddingCache(settings.state_dir / "embeddings"),
         reranker=CrossEncoderReranker.from_settings(settings),
+        schedule=schedule,
     )

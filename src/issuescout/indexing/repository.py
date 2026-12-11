@@ -28,8 +28,10 @@ from issuescout.indexing.termstats import TermStats
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import (
     QdrantClient,
+    delete_points,
     delete_stale_points,
     existing_point_ids,
+    fetch_repo_points,
     point_id,
 )
 
@@ -74,19 +76,11 @@ class IndexTarget:
     def chunk_id(self, chunk: Chunk) -> str:
         return point_id(self.repo_id, self.version, chunk)
 
-    def write_missing(self, chunks: list[Chunk], commit: str, termstats: TermStats) -> int:
-        """Embed and store the chunks that are not in the index yet. Returns how many."""
-        written = 0
+    def write(self, chunks: list[Chunk], commit: str, termstats: TermStats) -> None:
+        """Store chunks, replacing any with the same ID. Cached embeddings are reused."""
         for start in range(0, len(chunks), GROUP_SIZE):
-            group = chunks[start : start + GROUP_SIZE]
-            present = existing_point_ids(
-                self.client, [self.chunk_id(c) for c in group], self.collection
-            )
-            missing = [c for c in group if self.chunk_id(c) not in present]
-            if not missing:
-                continue
             embed_and_upsert(
-                missing,
+                chunks[start : start + GROUP_SIZE],
                 settings=self.settings,
                 client=self.client,
                 encoder=self.encoder,
@@ -98,6 +92,19 @@ class IndexTarget:
                 index_version=self.version,
                 installation_id=self.installation_id,
             )
+
+    def write_missing(self, chunks: list[Chunk], commit: str, termstats: TermStats) -> int:
+        """Embed and store the chunks that are not in the index yet. Returns how many."""
+        written = 0
+        for start in range(0, len(chunks), GROUP_SIZE):
+            group = chunks[start : start + GROUP_SIZE]
+            present = existing_point_ids(
+                self.client, [self.chunk_id(c) for c in group], self.collection
+            )
+            missing = [c for c in group if self.chunk_id(c) not in present]
+            if not missing:
+                continue
+            self.write(missing, commit, termstats)
             written += len(missing)
         return written
 
@@ -179,3 +186,57 @@ def build_index(
         written=stats.chunks_written,
     )
     return stats
+
+
+@dataclass
+class SyncResult:
+    files_changed: int
+    chunks_removed: int
+
+
+def sync_index(
+    mirror: RepoMirror,
+    old: str,
+    new: str,
+    target: IndexTarget,
+    exclude_paths: Sequence[str] = (),
+) -> SyncResult:
+    """Move the live index from commit ``old`` to ``new``, touching only changed files.
+
+    Every chunk of a changed file is written again, because an unchanged function may have
+    moved to other lines. Its embedding comes from the cache, so only code that actually
+    changed is encoded (FR-SYN-02). Chunks that no longer exist are deleted (FR-SYN-03).
+    """
+    changes = mirror.changed_files(old, new)
+    if not changes:
+        return SyncResult(0, 0)
+    entries = {e.path: e for e in mirror.list_tree(new)}
+    present = [entries[path] for status, path in changes if status != "D" and path in entries]
+    _, chunks = chunk_entries(
+        mirror, indexable(present, target.settings, exclude_paths), target.settings, exclude_paths
+    )
+    wanted = {target.chunk_id(c) for c in chunks}
+    termstats = target.termstats()
+    gone = [
+        point
+        for point in fetch_repo_points(
+            target.client,
+            repo_id=target.repo_id,
+            index_version=target.version,
+            paths=[path for _, path in changes],
+            collection=target.collection,
+        )
+        if point.id not in wanted
+    ]
+    forget_points(termstats)(gone)
+    delete_points(target.client, [p.id for p in gone], target.collection)
+    target.write(chunks, new, termstats)
+    target.save_termstats(termstats)
+    log.info(
+        "index_synced",
+        repo_id=target.repo_id,
+        files=len(changes),
+        chunks=len(chunks),
+        removed=len(gone),
+    )
+    return SyncResult(len(changes), len(gone))
