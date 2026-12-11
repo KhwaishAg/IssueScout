@@ -158,7 +158,9 @@ def build_bundle(
 def save_snapshot(
     path: Path, settings: Settings, client: QdrantClient, collection: str = COLLECTION
 ) -> None:
-    snapshot = client.create_snapshot(collection_name=collection, wait=True)
+    # Writing a snapshot of 90,000 chunks takes longer than the client's usual 5 s timeout.
+    patient = QdrantClient(url=settings.qdrant_url, timeout=int(TIMEOUT))
+    snapshot = patient.create_snapshot(collection_name=collection, wait=True)
     if snapshot is None:
         raise GateError("Qdrant did not create a snapshot")
     url = f"{settings.qdrant_url}/collections/{collection}/snapshots/{snapshot.name}"
