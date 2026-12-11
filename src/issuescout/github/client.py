@@ -174,6 +174,13 @@ class GitHubClient:
         )
         return int(response.json()["id"])
 
+    def find_comment(self, installation_id: int, repo: str, issue: int, marker: str) -> int | None:
+        """The ID of a bot comment on the issue that contains ``marker``, if there is one."""
+        for comment in self.paginate(installation_id, f"/repos/{repo}/issues/{issue}/comments"):
+            if comment["user"]["type"] == "Bot" and marker in (comment["body"] or ""):
+                return int(comment["id"])
+        return None
+
     def edit_comment(self, installation_id: int, repo: str, comment_id: int, body: str) -> None:
         if self.settings.dry_run:
             log.info("dry_run_edit", repo=repo, comment_id=comment_id, length=len(body))

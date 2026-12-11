@@ -85,6 +85,18 @@ class FakeGitHub:
             self.comments[comment_id] = {"repo": f"{owner}/{name}", "issue": number, "body": body}
             return JSONResponse({"id": comment_id, "body": body}, status_code=201)
 
+        @api.get("/repos/{owner}/{name}/issues/{number}/comments")
+        def list_comments(owner: str, name: str, number: int, request: Request) -> JSONResponse:
+            if bearer(request) not in self.tokens:
+                return refused()
+            return JSONResponse(
+                [
+                    {"id": i, "body": c["body"], "user": {"type": "Bot"}}
+                    for i, c in self.comments.items()
+                    if c["repo"] == f"{owner}/{name}" and c["issue"] == number
+                ]
+            )
+
         @api.patch("/repos/{owner}/{name}/issues/comments/{comment_id}")
         async def update_comment(
             owner: str, name: str, comment_id: int, request: Request
