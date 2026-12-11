@@ -78,7 +78,8 @@ def test_a_job_that_always_fails_lands_in_the_dead_letter_queue(settings: Settin
     ):
         queue.publish(job)
         with Connection(settings.rabbitmq_url) as connection:
-            deadline = time.time() + 30
+            # Delayed messages can take ~10 s each to be delivered on a CI runner.
+            deadline = time.time() + 90
             while dead is None and time.time() < deadline:
                 channel = connection.default_channel
                 try:
