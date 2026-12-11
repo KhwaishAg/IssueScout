@@ -7,7 +7,7 @@
 | Ten scripted issues on the sandbox give the expected result | **Not done** | Local rehearsal only: 7 of 10. Silence on all 3 vague issues; right file ranked first on all 7 clear ones, 3 of them held back by the confidence threshold. |
 | Redelivering every webhook creates no duplicate comment | Met against the fake GitHub; not yet on the real one | `tests/integration/test_end_to_end.py` redelivers every webhook, and sends one issue again under a new delivery ID. |
 | A push updates the index (TC-07 to TC-09) | Met | `tests/integration/test_incremental_sync.py` |
-| TC-01, TC-02, TC-12 to TC-16, TC-23 to TC-25 pass in CI | See the CI run for the Phase 3 merge | Locally: all pass. |
+| TC-01, TC-02, TC-12 to TC-16, TC-23 to TC-25 pass in CI | Met | [CI run 48807347711](https://github.com/KhwaishAg/IssueScout/actions/runs/48807347711) on commit fddc1d8; 349 tests also pass locally. |
 | Every link in a posted comment opens the right lines | **Not checked on GitHub** | `tests/unit/test_comment.py` checks that links are pinned to the indexed commit with line ranges. |
 
 ## What is left, and what it needs from you
