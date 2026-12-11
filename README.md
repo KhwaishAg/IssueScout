@@ -12,7 +12,7 @@ Work in progress. The retrieval engine, command-line tool and evaluation harness
 |---|---|---|
 | 0. Foundations | Tooling, settings, Docker stack, CI, GitHub App registration | Done |
 | 1. Baseline | Chunking, embeddings, Qdrant storage, CLI, metrics, SWE-bench loader, baseline numbers | Done (Gate 1 met) |
-| 2. Quality | Hybrid fusion, reranking, file scoring, ablation study | In progress (hybrid fusion done) |
+| 2. Quality | Hybrid fusion, reranking, file scoring, ablation study | Built and measured ([Gate 2 review](docs/gate-2.md)) |
 | 3. GitHub App | Webhook gateway, workers, bot comments on a sandbox repo | Not started |
 | 4. Launch | Remaining acceptance criteria | Not started |
 
@@ -21,28 +21,35 @@ The full plan is in [`docs/IssueScout — Phase Plan.md`](docs/) and the require
 ## What it does today
 
 - **Indexes a repository** by splitting Python code into function, class and method chunks using tree-sitter (other languages fall back to line windows), and stores them in Qdrant
-- **Searches three ways**: keyword (sparse), embedding similarity (dense), or both fused with reciprocal rank fusion in a single Qdrant query
+- **Searches in stages**: keyword (sparse) and embedding (dense) search fused with reciprocal rank fusion in a single Qdrant query, then a cross-encoder reranks the best chunks and similar past issues raise the files their fixes changed
+- **Says how sure it is**, and falls back to a simpler search if a model fails
 - **Keeps repositories isolated**: every query is filtered by repository and version, with tests that check one repository can never see another's code
 - **Evaluates itself** on the SWE-bench Lite benchmark, grouped by repository and ordered by commit, logging every run to MLflow with its configuration
-- **Has a CLI** for indexing, querying and evaluation
+- **Guards its quality in CI**: a change that lowers Recall@10 on the development issues by more than 2 points fails the build
+- **Has a CLI** for indexing, querying, evaluation and reporting
 
-## Results so far
+## Results
 
-Measured on the development split of SWE-bench Lite (23 instances from 6 small Python repositories). The metric of interest is whether the file that was actually changed to fix the issue shows up in the top results.
+On 100 real issues from the SWE-bench Lite test split (a sample that keeps each repository's share), how often is the file that was actually changed to fix the issue found?
 
 | Setup | Hit@1 | Hit@5 | Recall@10 | MRR |
 |---|---|---|---|---|
-| A0: line windows, keyword search | 0.304 | 0.652 | 0.783 | 0.453 |
-| A1: function chunks, keyword search | 0.391 | 0.696 | 0.739 | 0.535 |
-| A2: function chunks, embeddings | 0.174 | 0.478 | 0.609 | 0.317 |
-| A3: A1 + A2 fused (RRF) | 0.261 | 0.739 | **0.913** | 0.467 |
+| A0: line windows, keyword search | 0.380 | 0.570 | 0.650 | 0.477 |
+| A1: function chunks, keyword search | 0.370 | 0.540 | 0.600 | 0.444 |
+| A2: function chunks, embeddings | 0.280 | 0.610 | 0.770 | 0.425 |
+| A3: keyword and embeddings fused | 0.360 | 0.630 | 0.760 | 0.490 |
+| A4: A3 plus a reranker | 0.270 | 0.620 | 0.770 | 0.420 |
+| **A5: full pipeline** | 0.310 | **0.680** | **0.810** | 0.468 |
 
-How to read this honestly:
+Confidence intervals, per-repository results, latencies and every miss are in [`eval/report.md`](eval/report.md).
 
-- 23 instances is small, so one instance moves Recall@10 by about 4 points. Treat these as direction, not proof.
-- Function-level chunking improves ranking quality over line windows (higher Hit@1 and MRR).
-- Fusion rescued every instance the keyword search missed, because embeddings bridge the vocabulary gap, but it pushed some clear keyword wins out of first place. The build log explains the trade-off and what to try next.
-- Half of the remaining misses come from template boilerplate and non-code files, so the next gains are expected from better query building and file filtering rather than a fancier model.
+What the numbers say, including the parts that did not work:
+
+- The full pipeline puts a correct file in the top 10 for 81% of issues, 16 points more than the better keyword baseline (95% interval 8 to 23).
+- The target was 85%, so it falls 4 points short.
+- Keyword search still ranks the correct file *first* more often (38% against 31%). The models find more files but order the very top worse, and the reranker alone made first place worse.
+- The confidence label is not reliable yet: when it says "high", the first file is right 38% of the time, though it was 70% on the data it was fitted on.
+- In many misses a documentation file outranks the code. That is the next thing to try, on the development split.
 
 ## Tech stack
 
@@ -63,7 +70,10 @@ docker compose -f deploy/compose.yaml up -d --wait   # Qdrant, MongoDB, RabbitMQ
 uv run issuescout doctor                          # checks that everything is reachable
 uv run issuescout index <path-to-a-python-repo>   # build the index
 uv run issuescout query "your issue text here"    # ranked files and functions
-uv run issuescout eval --split dev --config A3    # run the benchmark
+uv run issuescout eval --split dev --config A5    # run the benchmark
+uv run issuescout report --freeze-id phase2-v1    # rebuild eval/report.md from MLflow
+uv run issuescout gate --build                    # once: index the development issues
+uv run issuescout gate                            # the CI quality check
 ```
 
 Check `uv run issuescout --help` for the exact options on each command. The databases only listen on `127.0.0.1`.
@@ -81,15 +91,15 @@ uv run ruff check . && uv run mypy
 ```
 src/issuescout/
   indexing/     chunker, sparse and dense encoders, filters, pipeline
-  retrieval/    search over the index
+  retrieval/    query building, search, reranking, file scoring, confidence
   storage/      Qdrant access
-  evaluation/   SWE-bench loader, metrics, runner, MLflow tracking
+  evaluation/   SWE-bench loader, metrics, runner, report, CI gate
   cli.py        issuescout command
   api/, workers/, github/, generation/   reserved for the GitHub App phases
 tests/          unit, integration (real Qdrant) and security (repository isolation) tests
 docs/           requirements, phase plan, build log, gate reviews, decision records
 deploy/         Docker Compose stack
-eval/           benchmark instances
+eval/           benchmark instances, test report, gate baseline
 scripts/        measurement and safety checks (determinism, secrets, embedding cache)
 ```
 

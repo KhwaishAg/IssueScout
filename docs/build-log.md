@@ -448,3 +448,9 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 | `demo/broken-retriever` (`538d108`, file order reversed) | 0.478 | 0.913 | 3, failed |
 
 A normal run takes about two and a half minutes on the laptop with the index cached.
+
+## P2.9 Gate review (2026-12-11)
+
+**Done.** Configuration frozen as tag `phase2-v1` (`0bb5eb3`), headline table in the README, resume bullets in `docs/resume-bullets.md`, checklist in `docs/gate-2.md`. G2 is met; G1 (0.81 against 0.85) and confidence precision (38% against 70%) are not.
+
+**Done-when evidence.** `docs/resume-bullets.md` maps every measured number to its place in `eval/report.md`.
