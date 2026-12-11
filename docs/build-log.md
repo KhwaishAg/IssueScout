@@ -422,3 +422,11 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 
 - Candidate count makes no difference, and 400-token chunks are as good as or better than 200 and 800.
 - Rerank depth 10 is better than 30 on Hit@5 (2 issues of 23) and three times faster. It was **not** adopted: the test split has already been run for this freeze, so changing it means a new freeze and a new test run.
+
+## P2.7 Report generator (2026-12-11)
+
+**Built.** `evaluation/report.py` and `issuescout report --freeze-id phase2-v1`, which writes `eval/report.md`: the ablation table with intervals, the targets, confidence precision, Recall@10 per repository, latency and every miss.
+
+**Decision.** The report reads only what MLflow stored, including per-issue results, and recomputes the intervals from them (1,000 resamples, SRS 10.6). No number in it is typed by hand.
+
+**Done-when evidence.** One command rebuilt the report from the six stored test runs. Reranking p95 is 2.2 s in A5 and 3.4 s in A4, inside the 8 s of NFR-PERF-04.

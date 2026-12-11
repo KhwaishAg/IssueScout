@@ -13,7 +13,7 @@ This is my (Khwaish's) portfolio project for AI/ML and SDE roles. I will be aske
 ## Current status
 
 - Phase: 2 (Quality). Gate 1 met (docs/gate-1.md)
-- Next package: P2.7 Report generator
+- Next package: P2.8 CI quality gate
 - Update these two lines whenever a package closes.
 
 ## How we work
