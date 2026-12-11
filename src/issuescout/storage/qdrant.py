@@ -467,6 +467,28 @@ def delete_stale_points(
     return len(stale)
 
 
+def delete_other_versions(
+    client: QdrantClient, *, repo_id: int, keep: Sequence[int], collection: str = CODE_COLLECTION
+) -> None:
+    """Remove a repository's superseded or half-built index versions."""
+    if not client.collection_exists(collection):
+        return
+    client.delete(
+        collection,
+        points_selector=models.FilterSelector(
+            filter=models.Filter(
+                must=[models.FieldCondition(key="repo_id", match=models.MatchValue(value=repo_id))],
+                must_not=[
+                    models.FieldCondition(
+                        key="index_version", match=models.MatchAny(any=list(keep))
+                    )
+                ],
+            )
+        ),
+        wait=True,
+    )
+
+
 def delete_repository(
     client: QdrantClient, *, repo_id: int, collection: str = CODE_COLLECTION
 ) -> None:

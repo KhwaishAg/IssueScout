@@ -11,9 +11,9 @@ import json
 import statistics
 from pathlib import Path
 
-from issuescout.evaluation.gitstore import RepoMirror
 from issuescout.indexing.chunker import chunk_file
 from issuescout.indexing.filters import BINARY_SNIFF_BYTES, skip_reason
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.settings import get_settings
 
 settings = get_settings()

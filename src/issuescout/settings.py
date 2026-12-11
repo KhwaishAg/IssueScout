@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     max_answers_per_issue: int = Field(5, gt=0)
     max_file_bytes: int = Field(500_000, gt=0, description="Largest file indexed")
     max_repo_files: int = Field(20_000, gt=0, description="Largest repository accepted")
+    max_repo_bytes: int = Field(500_000_000, gt=0, description="Largest repository accepted")
     history_max_issues: int = Field(5_000, gt=0, description="Closed issues ingested per repo")
 
     # Jobs (NFR-REL-03, FR-OPS-04). Waits before the first, second and third retry.
@@ -114,6 +115,7 @@ class Settings(BaseSettings):
     github_webhook_secret: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
     github_rate_limit_floor: int = Field(100, ge=0, description="Pause below this many calls left")
+    github_clone_url: str = "https://github.com"
     github_timeout_seconds: float = Field(20.0, gt=0)
     github_app_slug: str = "issuescout"  # how users mention the bot: @<slug>
 

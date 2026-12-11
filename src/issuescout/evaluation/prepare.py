@@ -15,9 +15,9 @@ from pathlib import Path
 
 from issuescout.evaluation.commit_sync import CommitIndexer, SyncStats
 from issuescout.evaluation.configs import AblationConfig
-from issuescout.evaluation.gitstore import RepoMirror
 from issuescout.evaluation.swebench import EvalInstance, Split, gold_functions, load_instances
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.indexing.pipeline import CLI_INDEX_VERSION, repo_id_for_name
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import QdrantClient, path_has_points

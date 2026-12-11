@@ -8,8 +8,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from issuescout.evaluation.gitstore import RepoMirror
 from issuescout.indexing.dense import Vector
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.retrieval.aggregate import aggregate_files, relevance
 from issuescout.retrieval.history import HistoryIndex, HistoryItem, Neighbour, file_history
 from issuescout.settings import Settings

@@ -15,7 +15,7 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from issuescout.evaluation.commit_sync import CommitIndexer
-from issuescout.evaluation.gitstore import RepoMirror
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.indexing.pipeline import (
     CLI_INDEX_VERSION,
     rebuild_termstats,
