@@ -324,6 +324,50 @@ def _stored(point: models.Record) -> StoredPoint:
 _TEXT_FIELDS = ["path", "symbol", "text"]
 
 
+@dataclass(frozen=True)
+class ChunkText:
+    path: str
+    symbol: str
+    start_line: int
+    end_line: int
+    text: str
+
+
+def fetch_chunks(
+    client: QdrantClient,
+    *,
+    repo_id: int,
+    index_version: int,
+    paths: Sequence[str],
+    collection: str = CODE_COLLECTION,
+) -> list[ChunkText]:
+    """The code of every chunk of the given files."""
+    scope = _scope(repo_id, index_version, exclude_tests=False)
+    scope.must = [
+        *(scope.must or []),
+        models.FieldCondition(key="path", match=models.MatchAny(any=list(paths))),
+    ]
+    out: list[ChunkText] = []
+    offset = None
+    while True:
+        records, offset = client.scroll(
+            collection, scroll_filter=scope, limit=1000, offset=offset, with_payload=True
+        )
+        for record in records:
+            data = record.payload or {}
+            out.append(
+                ChunkText(
+                    path=str(data["path"]),
+                    symbol=str(data["symbol"]),
+                    start_line=int(data["start_line"]),
+                    end_line=int(data["end_line"]),
+                    text=str(data["text"]),
+                )
+            )
+        if offset is None:
+            return out
+
+
 def existing_point_ids(
     client: QdrantClient, ids: Sequence[str], collection: str = CODE_COLLECTION
 ) -> set[str]:

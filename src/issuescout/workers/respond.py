@@ -8,17 +8,26 @@ a crash.
 
 import time
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
 
+from issuescout.generation.generator import CodeItem, Generation, IssueItem, generate
 from issuescout.indexing.dense import embed_texts
 from issuescout.rendering.comment import CommentData, marker, render
+from issuescout.retrieval.baseline import RankedFile
 from issuescout.retrieval.pipeline import Location, locate
 from issuescout.retrieval.query import build_query
 from issuescout.storage.mongo import RepoStatus
-from issuescout.storage.qdrant import IssueHit, issues_collection, search_issues
+from issuescout.storage.qdrant import (
+    ChunkText,
+    IssueHit,
+    fetch_chunks,
+    issues_collection,
+    search_issues,
+)
 from issuescout.workers.config import RepoConfig, repo_config
 from issuescout.workers.jobs import Job
 from issuescout.workers.runner import Postpone
@@ -132,14 +141,22 @@ def _decide(services: Services, job: Job, number: int, asked: bool) -> None:
     stored = store.response(job.repo_id, number, KIND)
     assert stored is not None
     response_id = str(stored["_id"])
+    files = location.files[: min(config.max_files, settings.max_files)]
+    shown = similar[: settings.max_similar_issues]
+    started = time.perf_counter()
+    prose = _write_prose(services, record, text, files, shown)
+    decision["latency_ms"]["generation"] = round((time.perf_counter() - started) * 1000)
+    decision["models"]["generator"] = prose.model if prose else None
     body = render(
         CommentData(
             repo=record["full_name"],
             commit_sha=record["indexed_sha"],
-            files=location.files[: min(config.max_files, settings.max_files)],
-            similar=similar[: settings.max_similar_issues],
+            files=files,
+            similar=shown,
             confidence=location.confidence,
             response_id=response_id,
+            reasons=prose.reasons if prose else {},
+            starting_point=prose.starting_point if prose else (),
         )
     )
     installation_id, repo = record["installation_id"], record["full_name"]
@@ -158,6 +175,47 @@ def _decide(services: Services, job: Job, number: int, asked: bool) -> None:
         body=body,
         **decision,
     )
+
+
+def _write_prose(
+    services: Services,
+    record: Mapping[str, Any],
+    issue: str,
+    files: list[RankedFile],
+    similar: list[IssueHit],
+) -> Generation | None:
+    """The written part of the comment. Failing here still leaves a useful comment."""
+    if services.llm is None:
+        return None
+    settings = services.settings
+    try:
+        chunks = fetch_chunks(
+            services.qdrant,
+            repo_id=record["_id"],
+            index_version=record["active_index_version"],
+            paths=[f.path for f in files],
+            collection=settings.qdrant_collection,
+        )
+        past = [IssueItem(h.number, h.title, h.body_excerpt) for h in similar]
+        return generate(
+            services.llm, issue, _best_chunks(files, chunks), past, settings.llm_timeout_seconds
+        )
+    except Exception as exc:
+        log.warning("generation_failed", error=type(exc).__name__)
+        return None
+
+
+def _best_chunks(files: list[RankedFile], chunks: list[ChunkText]) -> list[CodeItem]:
+    """The code of each file's best symbol, in ranking order."""
+    by_place = {(c.path, c.start_line): c for c in chunks}
+    items = []
+    for f in files:
+        symbol = f.symbols[0]
+        if chunk := by_place.get((f.path, symbol.start_line)):
+            items.append(
+                CodeItem(f.path, chunk.symbol, chunk.start_line, chunk.end_line, chunk.text)
+            )
+    return items
 
 
 def _gate(job: Job, status: str, config: RepoConfig, asked: bool, min_body: int) -> str | None:
