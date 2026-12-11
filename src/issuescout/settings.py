@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     max_repo_files: int = Field(20_000, gt=0, description="Largest repository accepted")
     history_max_issues: int = Field(5_000, gt=0, description="Closed issues ingested per repo")
 
+    # Jobs (NFR-REL-03, FR-OPS-04). Waits before the first, second and third retry.
+    retry_delays_seconds: tuple[float, ...] = (30.0, 120.0, 600.0)
+    lock_ttl_seconds: float = Field(300.0, gt=0, description="A dead worker's lock expires")
+    lock_wait_seconds: float = Field(30.0, ge=0, description="Wait when a repository is busy")
+    queue_prefix: str = ""  # lets tests use their own queues
+
     # How long records are kept (SRS 6.5).
     delivery_ttl_days: int = Field(7, gt=0, description="Webhook dedupe records")
     job_ttl_days: int = Field(30, gt=0, description="Finished job records")

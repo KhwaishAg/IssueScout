@@ -492,3 +492,16 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - **Job IDs derive from the delivery ID**, so the same webhook always makes the same job.
 
 **Done-when evidence.** `test_tc01_...` and `test_tc02_...` pass in `tests/unit/test_webhook_gateway.py`.
+
+## P3.4 Queue and workers (2026-12-11)
+
+**Built.** `workers/runner.py` (record, lock, retry, dead-letter), `workers/queue.py` (Celery on RabbitMQ, the queues of SRS 8.4), a lock in MongoDB. CI now runs a RabbitMQ service.
+
+**Decisions (interview material).**
+- **The rules live outside Celery.** `JobRunner` is plain Python, so retry and lock behaviour is tested without a broker; Celery only delivers messages.
+- **Priority by separate workers.** AMQP has no priority between queues, so one worker serves only the reply queues and a long index never delays a comment.
+- **No acknowledged job is lost:** persistent messages, publisher confirms, and a message is removed only after the job finishes.
+- **A per-repository lock with an expiry**, renewed while the job runs, so a crashed worker cannot block a repository for ever. It adds a `locks` collection to those in SRS 6.3.
+- **Retries:** FR-OPS-04 and NFR-REL-03 give three retries (after 30 s, 2 min, 10 min), so a job runs four times before the dead-letter queue. SRS 8.4 and the phase plan say "failed three times"; the requirement was followed.
+
+**Done-when evidence.** `test_a_job_that_always_fails_lands_in_the_dead_letter_queue` passes against a real RabbitMQ.

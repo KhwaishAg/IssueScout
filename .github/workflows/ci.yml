@@ -24,6 +24,10 @@ jobs:
         image: mongo:8.0
         ports:
           - 27017:27017
+      rabbitmq:
+        image: rabbitmq:4.1-management
+        ports:
+          - 5672:5672
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -45,5 +49,12 @@ jobs:
             sleep 2
           done
           echo "Qdrant did not become ready" && exit 1
+      - name: Wait for RabbitMQ
+        run: |
+          for i in $(seq 1 60); do
+            (echo > /dev/tcp/127.0.0.1/5672) 2>/dev/null && sleep 5 && exit 0
+            sleep 2
+          done
+          echo "RabbitMQ did not become ready" && exit 1
       - name: pytest
         run: uv run pytest
