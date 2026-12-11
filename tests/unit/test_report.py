@@ -47,7 +47,7 @@ def test_report_has_every_section_and_the_numbers() -> None:
                     "## Latency", "## Misses of A5", "## Runs"):  # fmt: skip
         assert heading in text
     assert "stratified sample of 10 instances" in text
-    assert "0.900 (0.10-0.90)" in text
+    assert "0.900 (0.70-1.00)" in text
     assert "abcdef1234" in text and "`id-A4`" in text
     assert "1 of 10 issues have no correct file" in text
 

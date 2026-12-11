@@ -430,3 +430,21 @@ From A4 to A5 the right file is ranked first for 11 issues instead of 9, and is 
 **Decision.** The report reads only what MLflow stored, including per-issue results, and recomputes the intervals from them (1,000 resamples, SRS 10.6). No number in it is typed by hand.
 
 **Done-when evidence.** One command rebuilt the report from the six stored test runs. Reranking p95 is 2.2 s in A5 and 3.4 s in A4, inside the 8 s of NFR-PERF-04.
+
+## P2.8 CI quality gate (2026-12-11)
+
+**Built.** `evaluation/gate.py`, `issuescout gate`, `.github/workflows/gate.yml`, `eval/baseline.json`. It runs the full pipeline on the 23 development issues and exits with code 3 if Recall@10 is more than 2 points below the baseline.
+
+**Decisions.**
+- **Cache the index, test the search.** Indexing is the slow part, so it is saved once as a Qdrant snapshot (509 MB, 90,626 chunks). The cache key is a hash of the indexing code and settings, so a chunker change rebuilds it and a search change does not.
+- **Development issues only**, so the gate can run on every pull request without touching the test split.
+- Creating the snapshot needs a longer client timeout than Qdrant's default 5 seconds; the first build failed on this.
+
+**Done-when evidence (TC-22), run locally.**
+
+| Code | Recall@10 | Baseline | Exit code |
+| --- | --- | --- | --- |
+| `p2.8-ci-quality-gate` | 0.913 | 0.913 | 0, passed |
+| `demo/broken-retriever` (`538d108`, file order reversed) | 0.478 | 0.913 | 3, failed |
+
+A normal run takes about two and a half minutes on the laptop with the index cached.
