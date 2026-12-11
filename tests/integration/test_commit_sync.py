@@ -6,13 +6,13 @@ from qdrant_client import QdrantClient
 
 from issuescout.evaluation.commit_sync import CommitIndexer
 from issuescout.evaluation.configs import AblationConfig
-from issuescout.evaluation.gitstore import RepoMirror
 from issuescout.evaluation.prepare import (
     PreparedInstance,
     prepare_split,
     walk_split,
 )
 from issuescout.evaluation.swebench import EvalInstance
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.indexing.pipeline import CLI_INDEX_VERSION, repo_id_for_name
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import count_points, path_has_points

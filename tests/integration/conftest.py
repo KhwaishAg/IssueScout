@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from qdrant_client import QdrantClient, models
 
-from issuescout.evaluation.gitstore import RepoMirror
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.settings import Settings
 from issuescout.storage.qdrant import ensure_collection
 from tests.integration.git_helpers import make_history

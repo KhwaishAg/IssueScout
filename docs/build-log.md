@@ -505,3 +505,17 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - **Retries:** FR-OPS-04 and NFR-REL-03 give three retries (after 30 s, 2 min, 10 min), so a job runs four times before the dead-letter queue. SRS 8.4 and the phase plan say "failed three times"; the requirement was followed.
 
 **Done-when evidence.** `test_a_job_that_always_fails_lands_in_the_dead_letter_queue` passes against a real RabbitMQ.
+
+## P3.5 Install and index flow (2026-12-11)
+
+**Built.** `indexing/repository.py` (versioned full index with size limits), `workers/repositories.py` (install, re-index, delete), `workers/main.py` (the worker process). The git mirror code moved from `evaluation/` to `indexing/mirror.py`.
+
+**Decisions (interview material).**
+- **Blue-green indexing.** A rebuild writes version n+1 while searches use version n; one database write switches over. A crash leaves the old index serving.
+- **Resume for free.** Point IDs are deterministic, so a retried build asks which chunks already exist and embeds only the rest.
+- **The token goes to git through an environment variable**, so it is not in the command line, the clone URL or the mirror's config file.
+- **Models load on first use**, so a worker that only deletes data stays small.
+
+**Not built.** FR-IDX-19 asks for the old version to be deleted 24 hours after the switch; it is deleted at the start of the next rebuild, because there is no scheduler yet.
+
+**Done-when evidence.** `test_tc17_uninstalling_deletes_points_records_and_the_mirror` and `test_tc24_a_failed_reindex_leaves_the_previous_index_in_use` pass against real Qdrant and MongoDB.

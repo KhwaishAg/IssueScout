@@ -83,18 +83,29 @@ def termstats_store(settings: Settings) -> TermStatsStore:
     return TermStatsStore(settings.state_dir / "termstats")
 
 
-def rebuild_termstats(client: QdrantClient, repo_id: int, collection: str) -> TermStats:
+def termstats_key(collection: str, index_version: int) -> str:
+    """Each index version has its own statistics, since both exist during a rebuild."""
+    return collection if index_version == CLI_INDEX_VERSION else f"{collection}.v{index_version}"
+
+
+def rebuild_termstats(
+    client: QdrantClient, repo_id: int, collection: str, index_version: int = CLI_INDEX_VERSION
+) -> TermStats:
     """Recompute a repository's term statistics from the chunks actually in the index."""
     stats = TermStats()
     for point in fetch_repo_points(
-        client, repo_id=repo_id, index_version=CLI_INDEX_VERSION, collection=collection
+        client, repo_id=repo_id, index_version=index_version, collection=collection
     ):
         stats.add(document_terms(point.text))
     return stats
 
 
 def load_termstats(
-    settings: Settings, client: QdrantClient, repo_id: int, collection: str
+    settings: Settings,
+    client: QdrantClient,
+    repo_id: int,
+    collection: str,
+    index_version: int = CLI_INDEX_VERSION,
 ) -> TermStats:
     """Stored statistics, rebuilt from the index if they no longer match it.
 
@@ -102,18 +113,17 @@ def load_termstats(
     leave them apart. The check is the number of chunks: if it differs, trust the index.
     """
     store = termstats_store(settings)
-    stats = store.load(collection, repo_id)
+    key = termstats_key(collection, index_version)
+    stats = store.load(key, repo_id)
     live = (
-        count_points(
-            client, repo_id=repo_id, index_version=CLI_INDEX_VERSION, collection=collection
-        )
+        count_points(client, repo_id=repo_id, index_version=index_version, collection=collection)
         if client.collection_exists(collection)
         else 0
     )
     if stats.n_docs != live:
         log.warning("termstats_rebuilt", repo_id=repo_id, stored=stats.n_docs, live=live)
-        stats = rebuild_termstats(client, repo_id, collection)
-        store.save(collection, repo_id, stats)
+        stats = rebuild_termstats(client, repo_id, collection, index_version)
+        store.save(key, repo_id, stats)
     return stats
 
 
@@ -138,6 +148,8 @@ def embed_and_upsert(
     commit_sha: str,
     collection: str,
     termstats: TermStats | None = None,
+    index_version: int = CLI_INDEX_VERSION,
+    installation_id: int = CLI_INSTALLATION_ID,
 ) -> set[str]:
     """Encode a group of chunks and write them. Returns the point IDs written.
 
@@ -153,7 +165,7 @@ def embed_and_upsert(
         if cache is None:
             raise ValueError("a dense encoder needs an embedding cache")
         dense = [v.tolist() for v in embed_texts(texts, encoder, cache, settings.dense_batch_size)]
-    ids = [point_id(repo_id, CLI_INDEX_VERSION, c) for c in chunks]
+    ids = [point_id(repo_id, index_version, c) for c in chunks]
     new_terms: dict[str, set[int]] = {}
     if termstats is not None:
         already = existing_point_ids(client, list(dict.fromkeys(ids)), collection)
@@ -167,9 +179,9 @@ def embed_and_upsert(
         dense,
         [sparse_document_vector(t, settings) for t in texts],
         repo_id=repo_id,
-        installation_id=CLI_INSTALLATION_ID,
+        installation_id=installation_id,
         commit_sha=commit_sha,
-        index_version=CLI_INDEX_VERSION,
+        index_version=index_version,
         collection=collection,
     )
     if termstats is not None:

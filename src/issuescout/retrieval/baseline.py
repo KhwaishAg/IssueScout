@@ -129,7 +129,7 @@ def retrieve_hits(
     if mode != "dense" or dense is None:
         # IDF comes from this repository's own statistics, not from the collection (see
         # indexing/termstats.py), so the ranking cannot depend on what else is indexed.
-        termstats = load_termstats(settings, client, repo_id, collection)
+        termstats = load_termstats(settings, client, repo_id, collection, index_version)
         sparse = (
             sparse_query_vector(
                 built.keyword_text, termstats.idf, built.clue_text, settings.query_term_boost

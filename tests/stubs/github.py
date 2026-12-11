@@ -46,6 +46,7 @@ class FakeGitHub:
     comments: dict[int, dict[str, Any]] = field(default_factory=dict)
     graphql_responses: list[dict[str, Any]] = field(default_factory=list)  # served in order
     graphql_requests: list[dict[str, Any]] = field(default_factory=list)
+    default_branch: str = "main"
     _ids: "itertools.count[int]" = field(default_factory=lambda: itertools.count(1000))
 
     def app(self) -> FastAPI:
@@ -94,6 +95,14 @@ class FakeGitHub:
                 return JSONResponse({"message": "Not Found"}, status_code=404)
             self.comments[comment_id]["body"] = (await request.json())["body"]
             return JSONResponse({"id": comment_id})
+
+        @api.get("/repos/{owner}/{name}")
+        def repository(owner: str, name: str, request: Request) -> JSONResponse:
+            if bearer(request) not in self.tokens:
+                return refused()
+            return JSONResponse(
+                {"full_name": f"{owner}/{name}", "default_branch": self.default_branch}
+            )
 
         @api.post("/graphql")
         async def graphql(request: Request) -> JSONResponse:

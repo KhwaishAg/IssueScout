@@ -1,13 +1,18 @@
 """Read repositories straight from git objects, without checking anything out.
 
-The benchmark needs the files of one repository at many commits. A checkout per commit
-is slow and writes untrusted files to disk; reading blobs from a bare mirror is fast and
-executes nothing (NFR-SEC-11). Every call runs ``git`` with an argument list (no shell).
+Indexing needs the files of a repository at a given commit. A checkout writes untrusted
+files to disk; reading blobs from a bare mirror is fast and executes nothing (NFR-SEC-11).
+Every call runs ``git`` with an argument list (no shell).
+
+For a private fetch the installation token is passed to git in an environment variable, so
+it never appears in the command line or in the mirror's config file (FR-APP-08).
 """
 
+import base64
 import os
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,8 +27,24 @@ class GitError(Exception):
     pass
 
 
-def _git(cwd: Path, *args: str, check: bool = True) -> bytes:
-    proc = subprocess.run(["git", *args], cwd=cwd, env=_GIT_ENV, capture_output=True, check=False)
+def token_env(token: str, base_url: str) -> dict[str, str]:
+    """Environment that makes git send ``token`` to ``base_url`` and nowhere else."""
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": f"http.{base_url.rstrip('/')}/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+    }
+
+
+def _git(cwd: Path, *args: str, check: bool = True, env: Mapping[str, str] | None = None) -> bytes:
+    proc = subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        env={**_GIT_ENV, **(env or {})},
+        capture_output=True,
+        check=False,
+    )
     if check and proc.returncode != 0:
         raise GitError(
             f"git {' '.join(args[:3])} failed: {proc.stderr.decode(errors='replace')[:300]}"
@@ -41,8 +62,9 @@ class TreeEntry:
 class RepoMirror:
     """A bare clone of one repository, readable at any commit."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, env: Mapping[str, str] | None = None) -> None:
         self.path = path
+        self.env = dict(env or {})  # added to every git call that may need to fetch
 
     @classmethod
     def ensure(cls, url: str, path: Path) -> "RepoMirror":
@@ -52,6 +74,46 @@ class RepoMirror:
             path.parent.mkdir(parents=True, exist_ok=True)
             _git(path.parent, "clone", "--bare", "--quiet", url, str(path))
         return cls(path)
+
+    @classmethod
+    def branch(
+        cls, url: str, path: Path, branch: str, env: Mapping[str, str] | None = None
+    ) -> "RepoMirror":
+        """A bare, up-to-date copy of one branch, without large files (FR-IDX-02)."""
+        path = path.resolve()
+        if not (path / "HEAD").is_file():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _git(
+                path.parent,
+                "clone",
+                "--bare",
+                "--quiet",
+                "--single-branch",
+                "--branch",
+                branch,
+                "--filter=blob:limit=1m",
+                url,
+                str(path),
+                env=env,
+            )
+        mirror = cls(path, env)
+        refspec = f"+refs/heads/{branch}:refs/heads/{branch}"
+        _git(path, "fetch", "--quiet", "--prune", "origin", refspec, env=env)
+        return mirror
+
+    def head(self, branch: str) -> str:
+        return _git(self.path, "rev-parse", f"refs/heads/{branch}").decode().strip()
+
+    def is_ancestor(self, old: str, new: str) -> bool:
+        """Whether history leads from ``old`` to ``new``. False after a force push."""
+        proc = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", old, new],
+            cwd=self.path,
+            env={**_GIT_ENV, **self.env},
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode == 0
 
     def has_commit(self, sha: str) -> bool:
         proc = subprocess.run(
@@ -106,7 +168,7 @@ class RepoMirror:
 
     def list_tree(self, commit: str) -> list[TreeEntry]:
         """Regular files at ``commit`` (symlinks and submodules excluded) with their sizes."""
-        out = _git(self.path, "ls-tree", "-r", "-l", "-z", "--full-tree", commit)
+        out = _git(self.path, "ls-tree", "-r", "-l", "-z", "--full-tree", commit, env=self.env)
         entries = []
         for record in out.split(b"\0"):
             if not record:
@@ -126,7 +188,7 @@ class RepoMirror:
         proc = subprocess.run(
             ["git", "cat-file", "--batch"],
             cwd=self.path,
-            env=_GIT_ENV,
+            env={**_GIT_ENV, **self.env},
             input=request,
             capture_output=True,
             check=True,
@@ -158,6 +220,6 @@ class RepoMirror:
 
         Rename detection is off, so a rename is a delete plus an add (FR-SYN-04).
         """
-        out = _git(self.path, "diff", "--name-status", "--no-renames", "-z", old, new)
+        out = _git(self.path, "diff", "--name-status", "--no-renames", "-z", old, new, env=self.env)
         parts = [p for p in out.decode("utf-8", errors="replace").split("\0") if p]
         return [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2)]

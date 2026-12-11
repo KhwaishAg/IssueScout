@@ -10,10 +10,10 @@ test against git: its fix has to be present in the code at the instance's base c
 
 from collections.abc import Callable, Collection
 
-from issuescout.evaluation.gitstore import RepoMirror
 from issuescout.evaluation.prepare import mirror_for
 from issuescout.evaluation.swebench import EvalInstance, gold_files_from_patch
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
+from issuescout.indexing.mirror import RepoMirror
 from issuescout.retrieval.history import HistoryIndex, HistoryItem, file_history
 from issuescout.settings import Settings
 

@@ -20,10 +20,10 @@ from typing import Literal
 
 import structlog
 
-from issuescout.evaluation.gitstore import RepoMirror, TreeEntry
 from issuescout.indexing.chunker import chunk_file
 from issuescout.indexing.dense import DenseEncoder, EmbeddingCache
 from issuescout.indexing.filters import BINARY_SNIFF_BYTES, skip_reason
+from issuescout.indexing.mirror import RepoMirror, TreeEntry
 from issuescout.indexing.models import Chunk
 from issuescout.indexing.pipeline import (
     CLI_INDEX_VERSION,
