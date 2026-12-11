@@ -93,6 +93,7 @@ class CeleryQueue:
 def register(app: Celery, runner: JobRunner) -> None:
     """Make ``runner`` the consumer of every queued job."""
 
-    @app.task(name=TASK)  # type: ignore[untyped-decorator]
+    # shared=False: the task belongs to this app only, with this runner.
+    @app.task(name=TASK, shared=False)  # type: ignore[untyped-decorator]
     def run_job(data: dict[str, Any]) -> None:
         runner.run(Job.from_dict(data))

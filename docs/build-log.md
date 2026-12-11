@@ -567,3 +567,31 @@ A normal run takes about two and a half minutes on the laptop with the index cac
 - **Snapshot tests are plain files** in `tests/unit/snapshots/`; a snapshot library would be one more dependency for a string comparison.
 
 **Done-when evidence.** TC-16 (`tests/integration/test_response_flow.py`) and TC-19 plus two snapshots (`tests/unit/test_comment.py`) pass.
+
+## P3.9 Generator (2026-12-11)
+
+**Built.** `generation/llm.py` (one OpenAI-compatible call: Groq first, Ollama as fallback, waits out rate limits within the deadline) and `generation/generator.py` (prompt, Pydantic schema, one repair attempt, verification).
+
+**Decisions (interview material).**
+- **A sentence survives only if every citation it gives was supplied.** A model that invents one source is not trusted about the rest of that sentence.
+- **Prompt injection is limited by design, not by the prompt.** The model has no tools, its output is stripped of links, HTML, mentions and issue references, and the renderer builds every link. TC-15 uses a fake model that obeys the attacker completely.
+- **Failure is cheap:** timeout, bad JSON twice, or no model configured all give the comment with files and no prose.
+
+**Model comparison** (`scripts/compare_llms.py`, 5 cases, MLflow experiment `generator-comparison`, RTX 3050 4 GB):
+
+| Local model | Usable answers | Sentences kept | Median time | Within 20 s |
+| --- | --- | --- | --- | --- |
+| qwen3.5 | 3 of 5 | 90% | 79 s | 0 of 5 |
+| deepseek-coder-v2 | 3 of 5 | 100% | 47 s | 0 of 5 |
+
+Neither local model is usable within the 20-second limit on this machine. **Not yet done:** the same comparison on Groq, which needs an API key. The default `LLM_MODEL` is therefore unverified.
+
+**Done-when evidence.** TC-13, TC-14 and TC-15 pass (`tests/unit/test_generator.py`, `tests/integration/test_response_flow.py`).
+
+## P3.11 End-to-end run (2026-12-11, sandbox part still open)
+
+**Built.** `tests/integration/test_end_to_end.py`: signed webhooks into the real gateway, RabbitMQ, a Celery worker, MongoDB, Qdrant and git, with a fake GitHub and fake models. It runs in CI. `api/main.py` starts the gateway.
+
+**Bug it found.** The embedding cache's SQLite connection could only be used by the thread that created it, so every index job failed on a worker thread. Fixed with a shared connection and a lock. No unit test had crossed a thread.
+
+**Local rehearsal** (`python -m scripts.rehearse_sandbox`: sample project in `eval/sandbox/`, real embedding model and reranker, dry run): 7 of 10 as expected. All 3 vague issues got silence. All 7 clear issues had the right file ranked first, but 3 of them scored below the confidence threshold, so nothing would be posted. The threshold was calibrated on large SWE-bench repositories; it was **not** changed to fit this sample.
