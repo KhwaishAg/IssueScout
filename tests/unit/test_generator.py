@@ -1,11 +1,13 @@
 """Verification of what the language model writes (P3.9)."""
 
+import time
 from collections.abc import Iterator
 
+import httpx
 import pytest
 
 from issuescout.generation.generator import CodeItem, IssueItem, generate
-from issuescout.generation.llm import ChatModel, Provider
+from issuescout.generation.llm import ChatModel, LlmError, Provider
 from tests.stubs.llm import FakeLlm, running_llm
 
 CODE = [CodeItem("retry.py", "compute_backoff", 1, 2, "def compute_backoff(): ...")]
@@ -113,3 +115,29 @@ def test_the_second_provider_answers_when_the_first_is_down(llm: FakeLlm) -> Non
     result = generate(model, "x", CODE, PAST, 10)
     assert result is not None
     assert result.model == "local"
+
+
+def rate_limited_then(*, times: int, retry_after: str) -> tuple[ChatModel, list[int]]:
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) <= times:
+            return httpx.Response(429, headers={"retry-after": retry_after})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    model = ChatModel([Provider("http://llm/v1", "m")], 500, httpx.MockTransport(handler))
+    return model, calls
+
+
+def test_a_rate_limit_is_waited_out_within_the_deadline() -> None:
+    model, calls = rate_limited_then(times=2, retry_after="0.05")
+    assert model.complete([], time.monotonic() + 5).text == "ok"
+    assert len(calls) == 3
+
+
+def test_a_rate_limit_longer_than_the_deadline_gives_up_at_once() -> None:
+    model, calls = rate_limited_then(times=9, retry_after="60")
+    with pytest.raises(LlmError):
+        model.complete([], time.monotonic() + 1)
+    assert len(calls) == 1
